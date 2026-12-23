@@ -59,6 +59,6 @@
     }
   ],
   "family": "line-range-read",
-  "mode": "block",
+  "mode": "remind",
   "added": "2026-10-07"
 }

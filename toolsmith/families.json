@@ -1,9 +1,10 @@
 {
-  "about": "Repeated Bash patterns found in Claude Code transcripts. scripts/analyse counts them, and a tool whose tool.json names a family takes it over: the PreToolUse hook reminds Claude of the tool when a Bash command matches the family. A command matches when every regex of any one rule matches (Ruby regex syntax). The toolsmith skill adds families as scans find new patterns.",
+  "about": "Repeated Bash patterns found in Claude Code transcripts. scripts/analyse counts them, and a tool whose tool.json names a family takes it over: the PreToolUse hook reminds Claude of the tool when a Bash command matches the family. A command matches when every regex of any one rule matches (Ruby regex syntax). A family with \"leave_out\": \"shell_edits\" is matched after lib/shell_edits.rb took the edits its tool does not fit out of the command. The toolsmith skill adds families as scans find new patterns.",
   "families": [
     {
       "id": "literal-replace",
       "title": "a script that replaces literal text in a file",
+      "leave_out": "shell_edits",
       "rules": [
         ["\\bpython3?\\b", "open\\([^)]*,\\s*['\"][wa]|write_text|\\.write\\(", "\\.replace\\("],
         ["\\bruby\\b", "File\\.write|IO\\.write|File\\.open\\([^)]*['\"]w", "\\.g?sub!?\\(\\s*['\"]"],

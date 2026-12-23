@@ -535,18 +535,64 @@ class ToolsmithTest < Minitest::Test
     end
   end
 
-  # The two tools whose reminders were followed least (usage review 2026-10-24)
-  # block their pattern; the user approved it.
-  def test_text_replace_and_file_lines_block_their_patterns
-    modes = manifests.to_h { |m| [m["name"], m["mode"]] }
-    assert_equal "block", modes.fetch("toolsmith-text-replace")
-    assert_equal "block", modes.fetch("toolsmith-file-lines")
-    real = ->(command) { JSON.parse(hook("pre-bash.sh", stdin: bash_event(command), env: { "TOOLSMITH_ROOT" => fake_root }).out).fetch("hookSpecificOutput") }
-    assert_equal "deny", real.call("sed -i '' 's/a/b/' x.rb")["permissionDecision"]
-    assert_equal "deny", real.call("sed -n 1,5p a.rb; sed -n 9,12p b.rb")["permissionDecision"]
-    jq = real.call("jq '.x = 1' a.json > t.json && mv t.json a.json")
-    assert_nil jq["permissionDecision"], "the other tools still only remind"
-    assert_includes jq["additionalContext"], "toolsmith-json-set"
+  # Its reminders were followed least and a missed match is silent, so
+  # text-replace blocks its pattern; the user approved it. Reading line ranges
+  # with sed is harmless, so file-lines only reminds.
+  def decision(command)
+    out = hook("pre-bash.sh", stdin: bash_event(command), env: { "TOOLSMITH_ROOT" => fake_root }).out
+    out.empty? ? nil : JSON.parse(out).dig("hookSpecificOutput", "permissionDecision") || "remind"
+  end
+
+  def test_only_text_replace_blocks_its_pattern
+    assert_equal(["toolsmith-text-replace"], manifests.select { |m| m["mode"] == "block" }.map { |m| m["name"] })
+    assert_equal "deny", decision("sed -i '' 's/a/b/' x.rb")
+    assert_equal "remind", decision("sed -n 1,5p a.rb; sed -n 9,12p b.rb")
+    assert_equal "remind", decision("jq '.x = 1' a.json > t.json && mv t.json a.json")
+  end
+
+  # Shapes taken from the refusals of 2026-11-20 to 2026-12-23.
+  def test_plain_literal_edits_of_project_files_are_refused
+    [
+      "sed -i '' 's/, full: true//' test/system/a_test.rb\nbin/rails test test/system/a_test.rb",
+      "cd app && sed -i '' -e 's/18 Feb/8 Feb/; s/15 or 16/5 to 7/' data/a.md && grep -n Feb data/a.md",
+      "perl -pi -e 's/a piece of it/a sub-card of it/' test/a_test.rb",
+      "python3 - <<'EOF'\np='app/a.rb'\ns=open(p).read()\ns=s.replace('''  # assert it[1:2] for x in y\n''','')\nopen(p,'w').write(s)\nEOF\ngit diff --stat",
+      "python3 -c \"s=open('a.md').read(); open('a.md','w').write(s.replace('x','y'))\"",
+      "ruby -e 'f=\"a.rb\"; s=File.read(f); s.sub!(\"a\", \"b\"); File.write(f,s)'",
+      # A temporary or checked edit does not excuse the plain one beside it.
+      "S=/private/tmp/x; sed -i '' 's/a/b/' $S/t.sh; sed -i '' 's/a/b/' app/a.rb",
+      "sed -i '' 's/a/b/' /tmp/a.rb app/a.rb",
+      "cd /tmp/x && ls; cd ~/app && sed -i '' 's/a/b/' a.rb",
+      "sed -i '' 's/a/b/' /tmp/../Users/me/a.rb",
+      "cat > notes.md <<'EOF'\nhello\nEOF\nsed -i '' 's/a/b/' app/a.rb",
+      "python3 - <<'EOF'\ns=open('a.rb').read()\nassert s.count('a')==1\nEOF\nsed -i '' 's/a/b/' a.rb",
+      "python3 - <<'EOF'\ns=open('/tmp/a').read()\nopen('app/a.rb','w').write(s.replace('x','y'))\nEOF"
+    ].each { |command| assert_equal "deny", decision(command), command }
+  end
+
+  def test_edits_the_tool_does_not_fit_are_let_through
+    [
+      "cat > /tmp/new.py <<'EOF'\ns=open('a').read()\nopen('a','w').write(s.replace('x','y'))\nEOF\npython3 /tmp/new.py",
+      "cat > docs/how.md <<'EOF' && git status\nRun sed -i '' 's/a/b/' x.rb\nEOF",
+      "M=/private/tmp/claude-501/s/1/scratchpad/mutate.sh\nsed -i '' 's/tail -3 | head -1/grep \"runs,\"/' $M\n$M app/a.rb",
+      "cd /private/tmp/claude-501/scratchpad/tree && cp a b && sed -i '' 's/<b>Work:<\\/b>/<b>Scope:<\\/b>/g' a && grep -c Scope a",
+      "cd app && sed -i '' 's/a/b/' /tmp/rules.rb && bin/rails runner /tmp/rules.rb",
+      "python3 - <<'EOF'\np='/tmp/a.md'\ns=open(p).read()\nopen(p,'w').write(s.replace('x','y'))\nEOF",
+      "cd app && python3 - <<'EOF'\np='a.rb'\ns=open(p).read()\na=s.index('def x'); b=s.index('def y')\ns=s[:a]+s[b:]\nopen(p,'w').write(s.replace('x','y'))\nEOF\ngit diff",
+      "python3 - <<'EOF'\nimport re\ns=open('a').read()\ns=re.sub(r'a+','b',s).replace('x','y')\nopen('a','w').write(s)\nEOF",
+      "python3 - <<'EOF'\np='V.md'\ns=open(p).read()\nold='a'\nassert old in s; s=s.replace(old,'b'); open(p,'w').write(s)\nEOF",
+      "python3 -I - app/a.rb <<'PY'\nimport sys\np=sys.argv[1]; s=open(p).read()\ndef rep(a,b):\n    global s\n    assert s.count(a)==1, a\n    s=s.replace(a,b)\nrep('x','y')\nopen(p,'w').write(s)\nPY",
+      "ruby -e 's=File.read(\"a\"); abort unless s.include?(\"x\"); s.sub!(\"x\", \"y\"); File.write(\"a\", s)'"
+    ].each { |command| assert_nil decision(command), command }
+  end
+
+  def test_scan_counts_leave_out_the_same_edits
+    dir = File.join(@state, "edits")
+    transcript(File.join(dir, "-p/one.jsonl"), [
+      bash_use("t1", "sed -i '' 's/a/b/' x.rb", "2026-10-06T10:00:00Z"),
+      bash_use("t2", "sed -i '' 's/a/b/' /tmp/x.rb", "2026-10-06T10:01:00Z")
+    ])
+    assert_includes analyse("examples", "--family", "literal-replace", "--projects", dir).out, "1 matching calls"
   end
 
   # -- the history analysis -------------------------------------------------

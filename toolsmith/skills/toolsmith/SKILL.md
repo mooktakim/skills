@@ -42,5 +42,5 @@ To change an existing tool, follow the same steps from 1, starting from its `too
 3. Propose actions, each with its evidence, and wait for approval:
    - **Share low, reminders not followed:** read recent old-pattern commands (`analyse examples --family <id>`) to see why the tool did not fit. Then improve the guide (`use_when`, `not_for`, examples) or the tool.
    - **Failures:** read them with `analyse examples --match '<tool name>'`, and fix the tool or the guide that misled.
-   - **Used well, but the old pattern continues:** switch the tool to `"mode": "block"`. Do this only with the user's explicit approval.
+   - **Used well, but the old pattern continues:** switch the tool to `"mode": "block"`. Do this only with the user's explicit approval, and only where the old pattern can do harm: a refusal stops the whole command, with all its other work.
    - **Unused for four weeks or more, with no matching old-pattern calls:** remove the tool.

@@ -23,6 +23,7 @@
 require "json"
 require "fileutils"
 require "time"
+require_relative "../lib/shell_edits"
 
 ROOT = ENV.fetch("TOOLSMITH_ROOT", File.expand_path("..", __dir__))
 SCAN_DUE_DAYS = 7
@@ -36,6 +37,7 @@ def families
 end
 
 def matches?(family, command)
+  command = ShellEdits.leave_out(command) if family["leave_out"] == "shell_edits"
   family.fetch("rules").any? { |rule| rule.all? { |re| Regexp.new(re).match?(command) } }
 end
 
@@ -157,31 +159,6 @@ end
 
 TOOL_START = /(?:\A|(?<=[\s;&|(`]))toolsmith-[a-z0-9]+(?:-[a-z0-9]+)*/.freeze
 
-# Where a simple command that starts at index start ends: at the first ; & | ) or
-# newline outside quotes. The & of a redirection (2>&1, &>) does not end it.
-def segment_end(command, start)
-  quote = nil
-  i = start
-  while i < command.length
-    char = command[i]
-    if quote
-      quote = nil if char == quote
-      i += 1 if char == "\\" && quote == '"'
-    elsif char == "'" || char == '"'
-      quote = char
-    elsif char == "\\"
-      i += 1
-    elsif char == "&" && (command[i - 1] == ">" || command[i + 1] == ">")
-      i += 1
-      next
-    elsif ";&|)\n".include?(char)
-      return i
-    end
-    i += 1
-  end
-  command.length
-end
-
 # The command without the toolsmith commands in it and their heredoc bodies, so
 # `toolsmith-text-replace <<'EOF' ... EOF; bin/rails test | tail` is still
 # checked for its test run, and an edit spec's text never matches a pattern.
@@ -190,7 +167,7 @@ def without_tools(command)
   i = 0
   while (match = TOOL_START.match(command, i))
     rest << command[i...match.begin(0)]
-    j = segment_end(command, match.begin(0))
+    j = ShellEdits.segment_end(command, match.begin(0))
     heredoc = command[match.begin(0)...j][/<<-?\s*(['"]?)(\w+)\1/, 2]
     newline = heredoc && command.index("\n", j)
     if newline

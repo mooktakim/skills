@@ -24,6 +24,7 @@
 require "json"
 require "optparse"
 require "time"
+require_relative "../lib/shell_edits"
 
 ROOT = ENV.fetch("TOOLSMITH_ROOT", File.expand_path("..", __dir__))
 SHELL_WORDS = %w[done fi esac for case in function].freeze
@@ -53,6 +54,7 @@ def tools
 end
 
 def matches?(family, command)
+  command = ShellEdits.leave_out(command) if family["leave_out"] == "shell_edits"
   family["regexes"].any? { |rule| rule.all? { |re| re.match?(command) } }
 end
 

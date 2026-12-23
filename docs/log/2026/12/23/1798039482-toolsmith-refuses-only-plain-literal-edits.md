@@ -1,0 +1,6 @@
+- Goal: stop the refusals that prevent no problem. From 2026-11-20 to 2026-12-23 the hook refused 1,609 Bash commands: 972 for reading line ranges with sed, 640 for literal edits, many of them edits text-replace does not fit.
+- Changed (toolsmith 0.9.0, user approved both): `toolsmith-file-lines` is back to `remind`. `toolsmith-text-replace` still blocks, but `lib/shell_edits.rb` first takes out of the command the text of files it writes, edits of temporary files, and Python or Ruby scripts that compute the text or check their own matches. A plain edit beside one of these is still refused. The hook and `analyse` share the file, so refusals and counts agree.
+- Failed / dead ends: whole-command regexes for the exceptions: one temporary edit would excuse a plain one beside it, and words such as `assert` in the replaced text would excuse a script.
+- Decisions: block only a pattern that can do harm; reading never blocks.
+- Verified: the 1,609 real refusals replayed: 296 are still refused. Hook time is unchanged (about 47 ms). New tests with shapes from the real commands; full suite on current Ruby and on Ruby 2.6 with bash 3.2.
+- Open questions: does the share of file-lines fall in the next review, and does that matter?

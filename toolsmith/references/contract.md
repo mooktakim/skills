@@ -19,7 +19,7 @@ Every toolsmith tool meets every rule below. Rules marked **(test)** are enforce
 - Tools never wrap, alias, or replace an existing command, and never change shell config or PATH. They call `git` and `gh` as plain subprocesses.
 - A tool changes only the files its guide says it changes. Every example runs in a scratch directory, and the test compares every file before and after. **(test)**
 - A tool that fails leaves files as they were, unless its guide documents an exit code for a partial failure and the message lists what was done. **(test, through the failure examples)**
-- The PreToolUse hook only reminds (mode `remind`). Mode `block` is set per tool, only with the user's approval, and applies only to that tool's family. If the hook cannot run, the Bash command runs as normal. **(test)**
+- The PreToolUse hook only reminds (mode `remind`). Mode `block` is set per tool, only with the user's approval, and applies only to that tool's family, less the edits `lib/shell_edits.rb` leaves out. If the hook cannot run, the Bash command runs as normal. **(test)**
 
 ## A guide an LLM can follow
 
