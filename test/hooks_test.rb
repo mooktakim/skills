@@ -645,55 +645,6 @@ class HooksTest < Minitest::Test
     assert_match(%r{app/services/CLAUDE.md\s+1\s+1\s+0\s+hook 1}, report.out)
   end
 
-  # -- capture: the correction hint ------------------------------------------
-
-  def prompt_hint(prompt)
-    out = hook("capture", "correction-hint.sh", stdin: JSON.generate("session_id" => "s", "prompt" => prompt)).out
-    out.empty? ? nil : JSON.parse(out).dig("hookSpecificOutput", "additionalContext")
-  end
-
-  CORRECTIONS = [
-    "no, don't use trailing slashes",
-    "Don't add icons to buttons",
-    "never commit to main",
-    "I already told you to use Phlex",
-    "from now on run the tests before committing",
-    "why did you change the header again?",
-    "you keep adding a dot to the status badge",
-    "update CLAUDE.md so you stop doing this",
-    "stop using inline styles",
-    "no, never push without asking",
-    "We don't want any licensed fonts, use free versions only",
-    "we should always redirect /subscribe/{code} to /subscribe/{code}?afmc={code}"
-  ].freeze
-
-  NOT_CORRECTIONS = [
-    "add a pagination component to the bids page",
-    "Make the button blue",
-    "what does this method do?",
-    "/rails-context:rails-context",
-    "<command-name>/capture:capture</command-name>",
-    "<task-notification>\n<task-id>a8</task-id>\n<status>completed</status>\n<note>A task-notification fires each time this agent stops.</note>\n</task-notification>",
-    "<local-command-stdout>you keep adding</local-command-stdout>",
-    "nothing else, thanks",
-    "no thats fine",
-    "nope, leave it",
-    "dont deploy yet",
-    "don't merge it yet, I want to check",
-    "stop the server"
-  ].freeze
-
-  def test_correction_hint_fires_on_corrections_and_rules
-    CORRECTIONS.each { |prompt| assert_includes prompt_hint(prompt).to_s, "capture skill", prompt }
-  end
-
-  def test_correction_hint_stays_quiet_otherwise
-    NOT_CORRECTIONS.each { |prompt| assert_nil prompt_hint(prompt), prompt }
-    unattended = hook("capture", "correction-hint.sh", stdin: JSON.generate("prompt" => "never commit to main"), env: { "CLAUDE_CODE_SESSION_ATTENDED" => "0" })
-    assert_equal "", unattended.out, "no one to offer to in a headless or SDK run"
-    assert_equal "", hook("capture", "correction-hint.sh", stdin: "not json").out
-  end
-
   # -- the delegation notes -------------------------------------------------
 
   def test_design_reviewer_note_only_in_design_system_apps

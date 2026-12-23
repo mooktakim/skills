@@ -72,7 +72,6 @@ What works where:
 | Plugin | What it does |
 |--------|--------------|
 | [`project-log`](project-log/) | An append-only work log in git: one immutable entry per finished unit of work, committed with the work, checked by a fast Rust command. |
-| [`capture`](capture/) | Records a rule you state, or a correction you make, in the one checked-in file where it belongs, so you never have to say it again. |
 | [`toolsmith`](toolsmith/) | Finds shell patterns Claude repeats in your Claude Code history and replaces them with small, tested, single-purpose Rust commands. |
 
 Each plugin's README covers what it ships, how to use it, and what it needs.
@@ -84,7 +83,6 @@ flowchart LR
   subgraph know["Know the project"]
     ctx["rails-context<br/>code conventions<br/>per directory"]
     ds["rails-design-system<br/>how the UI looks"]
-    cap["capture<br/>records new rules<br/>in the right file"]
   end
   subgraph build["Build to the standard"]
     gen["rails-generators"]
@@ -101,7 +99,7 @@ flowchart LR
 
 The Rails plugins work alone, and each one knows about the others:
 
-- **`rails-context`** documents how the code is written, directory by directory. **`rails-design-system`** documents how the UI looks. **`capture`** routes any new rule you state into the right one of those files.
+- **`rails-context`** documents how the code is written, directory by directory. **`rails-design-system`** documents how the UI looks.
 - **`rails-hotwire`**, **`rails-view-component`**, and **`rails-minitest`** set the standard for how interactive UI, components, and tests are built. None of them sets visual rules: those come from the design system.
 - **`rails-generators`** keeps Claude on the framework's own commands for every file Rails can generate.
 - **`rails-specialists`** reviews the result. Its `rails-reviewer` runs in parallel with the design system's `design-reviewer` when both apply.

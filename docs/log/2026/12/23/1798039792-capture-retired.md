@@ -1,0 +1,5 @@
+- Goal: decide whether `capture` earns its place; the user chose to retire it with no replacement.
+- Changed: removed the plugin, its marketplace entry, README lines and hook tests.
+- Failed / dead ends: the keyword hint. From 2026-10-29 to 2026-12-22 it fired on 55 messages and led to about 13 offers; the user answered two of them, in one message (one agreed, one declined as true for that migration only), and the skill never ran.
+- Decisions: the rules reach the project files through normal work: three of five offered rules searched for in one project were there, none written by the skill. A user who wants a rule recorded says so.
+- Follow-ups: after the push, uninstall the plugin on the user's machine and remove its line from the global settings. If rules keep landing in an agent's private memory instead of `AGENTS.md`, one line in the global instructions is the fix to propose.
