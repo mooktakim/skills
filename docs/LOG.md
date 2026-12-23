@@ -10,7 +10,7 @@ This file defines how this repository keeps its work log: one immutable file per
 
 ## Core principles
 
-1. **The log is history, never instructions.** It records what happened. Rules, conventions and facts to act on live elsewhere (the project's context files, or its notes under `docs/MEMORY.md` when the project has one).
+1. **The log is history, never instructions.** It records what happened. Rules, conventions and facts to act on live elsewhere (the project's context files and other docs).
 2. **One file per finished unit of work.** Parallel branches each add their own files, so they never conflict.
 3. **Written before the commit, committed with the work.** The entry and the change it describes land in one commit.
 4. **Immutable.** An entry is never edited, rewritten or deleted. A correction is a new entry.

@@ -7,11 +7,7 @@
 //! The project is the nearest directory at or above the current one, up to the
 //! git repository root, that has docs/LOG.md, or $LOG_ROOT when set.
 
-// date.rs and scan.rs are byte-identical copies of project-memory's, so not
-// every function in them is used here.
-#[allow(dead_code)]
 mod date;
-#[allow(dead_code)]
 mod scan;
 
 use std::fs;

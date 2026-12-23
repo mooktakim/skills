@@ -25,7 +25,7 @@ flowchart TD
   where -->|"code in one directory"| dir["That directory's<br/>AGENTS.md"]
   where -->|"UI in every section"| conv["docs/design-system/<br/>conventions.md"]
   where -->|"one UI section<br/>or component"| sec["The section's design.md<br/>or the component spec"]
-  where -->|"the whole project"| root["Root AGENTS.md or<br/>a project-memory note"]
+  where -->|"the whole project"| root["Root AGENTS.md"]
   where -->|"you, in every project"| global["~/.claude/CLAUDE.md"]
   dir & conv & sec & root & global --> grep{"Can a grep catch it?"}
   grep -->|"yes"| check["Also an audit-rules line<br/>or a CI check"]
@@ -35,7 +35,7 @@ One-off taste ("I don't like this layout") and task instructions are not recorde
 
 ## Works in any project
 
-In Rails apps set up with `rails-context` and `rails-design-system`, it routes into their files and follows their formats and size limits. In projects set up with `project-memory`, project-wide conventions, traps and procedures go to curated notes under `docs/` (your approval counts as the promotion the protocol asks for), and the root `AGENTS.md` keeps only the few hard rules every task needs.
+In Rails apps set up with `rails-context` and `rails-design-system`, it routes into their files and follows their formats and size limits.
 
 ---
 

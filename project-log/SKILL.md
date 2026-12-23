@@ -9,7 +9,7 @@ This skill gives a project a work log that lives in git: one immutable markdown 
 
 Routine work does not need this skill. Once a project has `docs/LOG.md`, follow that file: write an entry before each commit of finished work.
 
-The log stands on its own. The `project-memory` skill builds long-term memory (notes, index, inbox, lessons) on top of it; a project that keeps its knowledge some other way still keeps this log.
+The log stands on its own: it works with any way a project keeps its knowledge.
 
 `${CLAUDE_SKILL_DIR}` is this skill's directory (resolve it yourself if the variable is not expanded). It holds `templates/LOG.md` (the protocol). The plugin also puts the `project-log` command on PATH (`lint`): a Rust program it builds with cargo the first time it runs. It works from anywhere inside a project, finding the nearest `docs/LOG.md` up to the git root.
 
@@ -24,8 +24,6 @@ Each project can change the protocol. Before doing anything, read the root `AGEN
 - **A monorepo**: each subproject with its own `docs/` gets its own log; work in the one the task is about.
 
 Every run has one approval gate: show the plan and wait. Only a reply to the plan is approval ("yes", "go", or edits to it); a reply about something else is not - handle it, then ask again once. Your own decision to run this skill in the middle of other work is not approval either. Write nothing before approval. If the user defers setup, do not write log entries anywhere in the meantime, and say once that this work is not logged.
-
-When the `project-memory` skill runs setup and the project has no `docs/LOG.md`, it runs this setup first, inside its own plan and its single approval gate.
 
 ## Setup
 

@@ -57,8 +57,7 @@ class ProjectLogTest < Minitest::Test
     assert_includes out, "5 problem(s)."
   end
 
-  # The log never reads memory notes: a secret elsewhere in docs/ is
-  # project-memory's to report, not the log's.
+  # A secret elsewhere in docs/ is not the log's to report.
   def test_lint_looks_only_at_the_log
     write "docs/log/2026/10/14/1792015200-one.md", "- one\n"
     write "docs/inbox/leak.md", "token ghp_#{'a' * 36}\n"
@@ -109,15 +108,6 @@ class ProjectLogTest < Minitest::Test
     end
     assert_match(/\Akey=project-log-Linux-X64-[0-9a-f]{16}\n\z/, File.read(output))
     assert_includes results.last, "Log is clean: 1 entry."
-  end
-
-  # A plugin installs only its own directory, so project-log carries copies of
-  # project-memory's date and scan code. They must not drift apart.
-  def test_shared_sources_match_project_memory
-    %w[date.rs scan.rs].each do |file|
-      assert_equal File.read(File.join(REPO, "project-memory/src", file)), File.read(File.join(PLUGIN, "src", file)),
-                   "project-log/src/#{file} differs from project-memory/src/#{file}: change both together"
-    end
   end
 
   def test_rust_unit_tests_pass

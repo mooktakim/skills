@@ -44,7 +44,6 @@ Run `/plugin` to browse and manage everything interactively, and `/plugin market
 | Plugin | What it does |
 |--------|--------------|
 | [`project-log`](project-log/) | An append-only work log in git: one immutable entry per finished unit of work, committed with the work, checked by a fast Rust command. |
-| [`project-memory`](project-memory/) | Long-term project memory in git, on top of `project-log`: typed notes with citations, a generated index, an inbox for unverified knowledge, and lessons, checked by a fast Rust command. |
 | [`capture`](capture/) | Records a rule you state, or a correction you make, in the one checked-in file where it belongs, so you never have to say it again. |
 | [`toolsmith`](toolsmith/) | Finds shell patterns Claude repeats in your Claude Code history and replaces them with small, tested, single-purpose Rust commands. |
 
@@ -83,11 +82,11 @@ The Rails plugins work alone, and each one knows about the others:
 
 - [Claude Code](https://code.claude.com) CLI or desktop app, to install and run the plugins.
 - Ruby for the hooks and audit scripts. Any Ruby from 2.6 works, including the macOS system Ruby.
-- [Rust](https://rustup.rs) (`cargo`) for `toolsmith`, `project-log` and `project-memory`, which build their commands on first use.
+- [Rust](https://rustup.rs) (`cargo`) for `toolsmith` and `project-log`, which build their commands on first use.
 
 ## Development
 
-Every plugin is a directory at the repository root with a `.claude-plugin/plugin.json` manifest and a `SKILL.md`, an `agents/` directory, or both. [`AGENTS.md`](AGENTS.md) holds the full authoring conventions, and [`docs/`](docs/) holds this repository's own project memory (design decisions and a log of past work), not user documentation.
+Every plugin is a directory at the repository root with a `.claude-plugin/plugin.json` manifest and a `SKILL.md`, an `agents/` directory, or both. [`AGENTS.md`](AGENTS.md) holds the full authoring conventions, and [`docs/`](docs/) holds this repository's own notes (design decisions and a log of past work), not user documentation.
 
 ```sh
 bin/test                          # Minitest suite: runs the real scripts and hooks in throwaway git repos

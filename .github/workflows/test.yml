@@ -50,8 +50,6 @@ jobs:
         run: bin/test
       - name: Project log (through the plugin's own action)
         uses: ./project-log
-      - name: Project memory docs (through the plugin's own action)
-        uses: ./project-memory
       - name: Scripts on the system Ruby, hooks on bash 3.2
         run: |
           if [ -x /usr/bin/ruby ]; then

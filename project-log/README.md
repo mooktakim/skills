@@ -2,7 +2,7 @@
 
 Gives a project an append-only work log in git, so every session, teammate, and agent can find out what was done, when, and why.
 
-The log is the base layer of [`project-memory`](../project-memory/), and it also stands on its own: a project that keeps its knowledge some other way can still keep this log.
+The log stands on its own: it works with any way a project keeps its knowledge.
 
 ## Install
 

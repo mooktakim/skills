@@ -111,7 +111,7 @@ Rules that govern all generation:
 
 ## Phase 3: Wire up maintenance
 
-1. Append this block to the root `AGENTS.md`, the file every agent reads and the root `CLAUDE.md` imports with `@AGENTS.md` (adapt wording to fit, keep the substance). If the app has neither file, create `AGENTS.md` with the block and a `CLAUDE.md` holding `@AGENTS.md`. If the root is still in the older layout (content in `CLAUDE.md`, `AGENTS.md` a symlink to it), append the block where the content lives, and say once that the root layout can be migrated - the `project-memory` skill, or a `rails-context` maintenance run, does it with the user's approval; a design-system run never converts it on its own:
+1. Append this block to the root `AGENTS.md`, the file every agent reads and the root `CLAUDE.md` imports with `@AGENTS.md` (adapt wording to fit, keep the substance). If the app has neither file, create `AGENTS.md` with the block and a `CLAUDE.md` holding `@AGENTS.md`. If the root is still in the older layout (content in `CLAUDE.md`, `AGENTS.md` a symlink to it), append the block where the content lives, and say once that the root layout can be migrated - a `rails-context` maintenance run does it with the user's approval; a design-system run never converts it on its own:
 
 ```markdown
 ## Design system

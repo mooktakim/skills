@@ -1,80 +1,4 @@
-//! Text scans with no regex engine: markdown links outside fenced code, and
-//! common credential shapes.
-
-/// Relative link targets in the prose of a markdown text: `[text](target)`,
-/// leaving out fenced code, URLs with a scheme, anchors, and absolute paths.
-pub fn relative_links(text: &str) -> Vec<String> {
-    let mut targets = Vec::new();
-    let mut fence: Option<&str> = None;
-    for line in text.lines() {
-        let marker = ["```", "~~~"].into_iter().find(|m| line.starts_with(m));
-        match (fence, marker) {
-            (None, Some(m)) => {
-                fence = Some(m);
-                continue;
-            }
-            (Some(open), Some(m)) if open == m => {
-                fence = None;
-                continue;
-            }
-            (Some(_), _) => continue,
-            _ => {}
-        }
-        targets.extend(links_in_line(line).into_iter().filter(|t| !external(t)));
-    }
-    targets
-}
-
-fn links_in_line(line: &str) -> Vec<String> {
-    let b = line.as_bytes();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] != b'[' {
-            i += 1;
-            continue;
-        }
-        let Some(close) = b[i + 1..].iter().position(|&c| c == b']').map(|p| p + i + 1) else { break };
-        if b.get(close + 1) != Some(&b'(') {
-            i = close + 1;
-            continue;
-        }
-        let start = close + 2;
-        let mut end = start;
-        while end < b.len() && b[end] != b')' && !b[end].is_ascii_whitespace() {
-            end += 1;
-        }
-        let mut after = end;
-        while after < b.len() && b[after].is_ascii_whitespace() {
-            after += 1;
-        }
-        if after > end && b.get(after) == Some(&b'"') {
-            if let Some(q) = b[after + 1..].iter().position(|&c| c == b'"') {
-                after += q + 2;
-            }
-        }
-        if end > start && b.get(after) == Some(&b')') {
-            out.push(line[start..end].to_string());
-            i = after + 1;
-        } else {
-            i = close + 1;
-        }
-    }
-    out
-}
-
-fn external(target: &str) -> bool {
-    if target.starts_with('#') || target.starts_with('/') {
-        return true;
-    }
-    match target.find(':') {
-        Some(colon) if colon > 0 => {
-            let scheme = &target.as_bytes()[..colon];
-            scheme[0].is_ascii_alphabetic() && scheme.iter().all(|&c| c.is_ascii_alphanumeric() || b"+.-".contains(&c))
-        }
-        _ => false,
-    }
-}
+//! Common credential shapes, found with no regex engine.
 
 fn word(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'_'
@@ -185,13 +109,6 @@ pub fn secrets(line: &[u8]) -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn links_skip_code_urls_anchors_and_titles() {
-        let text = "See [a](../x.md#part) and [b](https://e.com) [c](#top) [d](y.md \"Title\").\n\
-                    ```\n[e](code.md)\n```\n[f] (no) [g](/abs.md) [h](mailto:a@b.c)\n";
-        assert_eq!(relative_links(text), vec!["../x.md#part", "y.md"]);
-    }
 
     #[test]
     fn credential_shapes() {
