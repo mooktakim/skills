@@ -1,0 +1,6 @@
+- Goal: directory context handed over by the PostToolUse hook must reach the agent whole. Claude Code replaces a hook string over 10,000 characters with a 2,000-character preview and Codex cuts at about 2,500 tokens; many real context chains are longer, yet the log counted them as delivered.
+- Changed: `inject_context` hands over at most 9,500 bytes per call, the nearest file first, whole files while they fit, else as many lines of the first as fit (logged as `part`). It names what is left, and the next calls that touch the same code continue. Delivery is tracked per session and subagent (`a` in the log), because a subagent has its own context. A file lock keeps parallel calls from handing over the same part. rails-context 0.19.0.
+- Failed / dead ends: none.
+- Decisions: a file handed over in parts counts as reached only after its last part. The 10 KB audit trigger is unchanged.
+- Follow-ups: none.
+- Verified: new tests in `test/hooks_test.rb`, full suite on current Ruby and on Ruby 2.6 with bash 3.2, and a real `claude -p` session that received a 22 KB chain in four uncut parts.

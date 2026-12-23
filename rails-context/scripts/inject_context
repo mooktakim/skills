@@ -19,8 +19,17 @@
 # serves (from hooks/rails-apps.sh) in APP_ROOTS, one per line. Plain Ruby,
 # standard library only (Ruby 2.6+). What reached Claude comes from the local log
 # that hooks/log-context.sh keeps (.git/claude-context-log.jsonl); each file this
-# hook hands over is logged there too ("inject"), so it is given once per session,
-# and again after a compaction. The code paths each call touched are logged once
+# hook hands over is logged there too ("inject"), so it is given once per session
+# or subagent (each has its own context), and again after a compaction.
+#
+# Claude Code replaces a hook string over 10,000 characters with a 2,000-character
+# preview, and Codex cuts at about 2,500 tokens. So each call hands over at most
+# BUDGET bytes, the nearest file first: whole files while they fit, or as many
+# lines of the first one as fit (logged as "part", with the line it got to). It
+# names what is left, so the agent can read it before it changes code, and the
+# next calls that touch the same code hand over the rest.
+#
+# The code paths each call touched are logged once
 # per session ("touch"), so the reach report counts only the changes a session
 # made itself, not other sessions' work in the same checkout.
 
@@ -30,9 +39,28 @@ ROOTS = %w[app lib test spec].freeze # the directories rails-context writes cont
 IMPORT = /^@(?:\.\/)?AGENTS\.md[ \t]*$/.freeze
 # The files a Codex apply_patch call writes, from its patch text.
 PATCHED = /^\*\*\* (?:Add File|Update File|Move to): (.+?)\s*$/.freeze
+BUDGET = 9_500 # bytes in one hand-over
+NAMED = 5      # files named as left over
+CUT = " [line cut: read it in the file]\n"
 
 def context_file?(dir)
   File.file?(File.join(dir, "CLAUDE.md")) || File.file?(File.join(dir, "AGENTS.md"))
+end
+
+# As many whole lines as fit in room bytes, and how many lines that is. A first
+# line that is longer than the room is cut, so the next part always moves on.
+def fit(lines, room)
+  count = 0
+  size = 0
+  lines.each do |line|
+    break if size + line.bytesize > room
+
+    size += line.bytesize
+    count += 1
+  end
+  return [lines.first(count).join, count] if count.positive?
+
+  [lines.first.byteslice(0, [room - CUT.bytesize, 0].max).scrub("") + CUT, 1]
 end
 
 # [the file to name, the text Claude Code would load] for a directory.
@@ -58,6 +86,7 @@ input = JSON.parse($stdin.read) rescue exit(0)
 tool = input["tool_name"].to_s
 tool_input = input["tool_input"].is_a?(Hash) ? input["tool_input"] : {}
 session = input["session_id"].to_s
+agent = input["agent_id"].to_s
 cwd = input["cwd"].to_s.empty? ? Dir.pwd : input["cwd"].to_s
 
 # The paths the call touched. For Bash, every word that names an existing file or
@@ -112,18 +141,30 @@ git_dir = IO.popen(["git", "-C", project, "rev-parse", "--git-common-dir"], err:
 exit 0 if git_dir.empty?
 log = File.expand_path("claude-context-log.jsonl", File.expand_path(git_dir, project))
 
-# What reached Claude since this session started or last compacted.
+# Calls made in one message run their hooks at the same time: one at a time here,
+# so each sees what the others handed over.
+lock = File.open(log, "a")
+lock.flock(File::LOCK_EX)
+
+# What reached this context since it started or was last compacted, and the line
+# each file handed over in parts got to.
 reached = []
+partly = {}
 seen = [] # code paths already logged as touched in this session
 if File.file?(log)
   File.foreach(log) do |line|
     next unless line.include?(%("s":#{JSON.generate(session)}))
 
     event = JSON.parse(line) rescue next
+    seen.concat(Array(event["files"])) if event["e"] == "touch"
+    next unless event["a"].to_s == agent
+
     case event["e"]
-    when "start", "compact" then reached.clear
+    when "start", "compact"
+      reached.clear
+      partly.clear
     when "load", "read", "inject" then reached << event["f"].to_s.sub(/AGENTS\.md\z/, "CLAUDE.md")
-    when "touch" then seen.concat(Array(event["files"]))
+    when "part" then partly[event["f"].to_s] = event["to"].to_i
     end
   end
 end
@@ -131,22 +172,63 @@ end
 touched = touched.uniq - seen
 read -= reached
 wanted -= reached + read
-stamp = Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-File.open(log, "a") do |out|
-  read.each { |file| out.puts(JSON.generate("t" => stamp, "s" => session, "e" => "read", "f" => file)) }
-  wanted.each { |file| out.puts(JSON.generate("t" => stamp, "s" => session, "e" => "inject", "f" => file)) }
-  out.puts(JSON.generate("t" => stamp, "s" => session, "e" => "touch", "files" => touched)) unless touched.empty?
-end
-exit 0 if wanted.empty?
 
-context = wanted.map do |file|
+intro = "Directory context for the code this #{tool} call touched, which was " \
+        "not loaded automatically. Follow it like any AGENTS.md or CLAUDE.md:\n\n"
+rest_intro = "\n\nThis is not all of it: the rest does not fit in one message. Before you change code there, read the rest:\n"
+files = wanted.map do |file|
   shown, text = context_text(File.dirname(File.join(top, file)))
-  "Contents of #{shown}:\n\n#{text}"
+  lines = "#{text.scrub}\n".lines
+  from = partly.fetch(file, 0)
+  { file: file, from: from < lines.size ? from : 0, lines: lines, shown: shown }
+end
+title = lambda do |entry|
+  "Contents of #{entry[:shown]}#{entry[:from].zero? ? '' : " from line #{entry[:from] + 1}"}:\n\n"
+end
+names = files.map { |entry| entry[:shown].bytesize + 24 }.max(NAMED).sum
+room = BUDGET - intro.bytesize - rest_intro.bytesize - names - 40
+given = []
+files.sort_by.with_index { |entry, index| [-entry[:file].count("/"), index] }.each do |entry|
+  text = entry[:lines].drop(entry[:from]).join
+  cost = title.call(entry).bytesize + 2
+  if cost + text.bytesize <= room
+    given << entry.merge(text: text, to: entry[:lines].size)
+    room -= cost + text.bytesize
+  elsif given.empty?
+    text, count = fit(entry[:lines].drop(entry[:from]), room - cost)
+    given << entry.merge(text: text, to: entry[:from] + count)
+    room = 0
+  end
+end
+left = files.map do |entry|
+  part = given.find { |other| other[:file] == entry[:file] }
+  line = part ? part[:to] : entry[:from]
+  next if line >= entry[:lines].size
+
+  "- #{entry[:shown]}#{line.zero? ? '' : ", from line #{line + 1}"}\n"
+end.compact
+
+stamp = Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+entry_for = lambda do |event|
+  JSON.generate({ "t" => stamp, "s" => session }.merge(event).merge(agent.empty? ? {} : { "a" => agent }))
+end
+read.each { |file| lock.puts(entry_for.call("e" => "read", "f" => file)) }
+given.each do |part|
+  whole = part[:to] >= part[:lines].size
+  lock.puts(entry_for.call(whole ? { "e" => "inject", "f" => part[:file] } : { "e" => "part", "f" => part[:file], "to" => part[:to] }))
+end
+lock.puts(entry_for.call("e" => "touch", "files" => touched)) unless touched.empty?
+lock.close
+exit 0 if given.empty?
+
+context = given.sort_by { |part| wanted.index(part[:file]) }.map { |part| title.call(part) + part[:text].chomp }.join("\n\n")
+unless left.empty?
+  context += rest_intro + left.first(NAMED).join
+  context += "- and #{left.size - NAMED} more\n" if left.size > NAMED
 end
 puts JSON.generate(
   "hookSpecificOutput" => {
     "hookEventName" => "PostToolUse",
-    "additionalContext" => "Directory context for the code this #{tool} call touched, which was " \
-                           "not loaded automatically. Follow it like any AGENTS.md or CLAUDE.md:\n\n#{context.join("\n\n")}"
+    "additionalContext" => intro + context
   }
 )

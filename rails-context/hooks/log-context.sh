@@ -36,7 +36,9 @@ rel() { # a path relative to the top of the repository
   case "$p" in "$top"/*) p=${p#"$top"/} ;; "$root"/*) p="$prefix${p#"$root"/}" ;; esac
   esc "$p"
 }
-emit() { printf '{"t":"%s","s":"%s",%s}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(esc "$(field session_id)")" "$1" >> "$log"; }
+# An event inside a subagent names it ("a"): a subagent has its own context.
+agent=$(esc "$(field agent_id)")
+emit() { printf '{"t":"%s","s":"%s",%s}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(esc "$(field session_id)")" "$1${agent:+,\"a\":\"$agent\"}" >> "$log"; }
 
 case "${1:-}" in
   start)

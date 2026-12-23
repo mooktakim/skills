@@ -476,6 +476,82 @@ class HooksTest < Minitest::Test
     assert_includes out, "Root AGENTS.md: 1 KB"
   end
 
+  # Claude Code replaces a hook string over 10,000 characters with a 2,000-character
+  # preview, and Codex does so at about 2,500 tokens.
+  def big_context(title, bytes)
+    lines = ["# #{title}\n"]
+    lines << "- #{title} rule #{lines.size}: ünïcode and text to fill the line of this rule\n" while lines.join.bytesize < bytes
+    lines.join
+  end
+
+  def hand_overs(count, session: "s1", agent: nil)
+    Array.new(count) do
+      input = { "session_id" => session, "cwd" => @dir, "tool_name" => "Bash", "tool_input" => { "command" => "cat app/models/user.rb" } }
+      input["agent_id"] = agent if agent
+      injected(hook("rails-context", "inject-context.sh", stdin: JSON.generate(input)))
+    end
+  end
+
+  def test_inject_context_splits_what_does_not_fit_in_one_message
+    context_app
+    app = big_context("app", 6_000)
+    models = big_context("models", 21_000)
+    write "app/CLAUDE.md", app
+    write "app/models/CLAUDE.md", models
+    given = hand_overs(5)
+    assert_nil given.last, "nothing is left"
+    given.compact!
+    given.each { |text| assert_operator text.bytesize, :<=, 9_500 }
+    assert_includes given.first, "# models", "the nearest file comes first"
+    assert_includes given.first, "- #{@dir}/app/models/CLAUDE.md, from line "
+    assert_includes given.first, "- #{@dir}/app/CLAUDE.md\n"
+    refute_includes given.last, "read the rest"
+    (app.lines + models.lines).each { |line| assert_equal 1, given.join("\n").scan(line.chomp).size, line }
+    refute_nil hand_overs(1, session: "s2").first, "a new session starts from the top"
+    log_event("compact", "s1")
+    assert_includes hand_overs(1).first, "# models", "and so does a compacted one"
+  end
+
+  def test_inject_context_stops_when_claude_reads_the_rest_itself
+    context_app
+    write "app/models/CLAUDE.md", big_context("models", 21_000)
+    log_event("start", "s1")
+    refute_nil hand_overs(1).first
+    append "app/models/user.rb", "# edit\n"
+    log_event("stop", "s1")
+    assert_match(%r{app/models/CLAUDE.md\s+1\s+0\s+1\s}, report.out, "a part is not the whole file")
+    log_event("read", "s1", "tool_input" => { "file_path" => path("app/models/CLAUDE.md") })
+    assert_nil hand_overs(1).first
+  end
+
+  def test_inject_context_survives_one_very_long_line
+    context_app
+    write "app/models/CLAUDE.md", "# models\n#{'ü' * 12_000}\n- last rule\n"
+    given = hand_overs(4).compact
+    given.each { |text| assert_operator text.bytesize, :<=, 9_500 }
+    assert_includes given.join, "- last rule"
+    assert_includes given.join, "[line cut"
+  end
+
+  def test_inject_context_treats_each_subagent_as_its_own_context
+    context_app
+    log_event("load", "s1", "file_path" => path("app/models/CLAUDE.md"), "load_reason" => "nested_traversal")
+    assert_nil hand_overs(1).first, "the main session has it"
+    assert_includes hand_overs(1, agent: "a1").first, "# models", "its subagent does not"
+    assert_nil hand_overs(1, agent: "a1").first, "once per subagent"
+    log_event("load", "s1", "file_path" => path("app/models/CLAUDE.md"), "load_reason" => "nested_traversal", "agent_id" => "a2")
+    assert_nil hand_overs(1, agent: "a2").first, "loaded in the subagent itself"
+    log_event("compact", "s1")
+    assert_nil hand_overs(1, agent: "a1").first, "compacting the main session leaves the subagent's context alone"
+  end
+
+  def test_inject_context_gives_parallel_calls_different_parts
+    context_app
+    write "app/models/CLAUDE.md", big_context("models", 21_000)
+    given = Array.new(3) { Thread.new { hand_overs(1).first } }.map(&:value)
+    assert_equal 3, given.compact.uniq.size
+  end
+
   def test_inject_context_skips_files_that_already_reached_claude
     context_app
     log_event("start", "s1")

@@ -14,7 +14,8 @@
 #            so another session's work in the same checkout does not
 #   Reached  sessions where the file reached Claude - loaded automatically
 #            (nested, path rule, include, after compaction), read on purpose,
-#            or handed over by the plugin's hook after a shell read or edit
+#            or handed over by the plugin's hook after a shell read or edit (a file
+#            handed over in parts counts once its last part was given)
 #   Gap      worked minus reached: sessions that changed this code without its
 #            context file reaching Claude - the number that matters
 # A code file is owned by the nearest context file above it; the root context
