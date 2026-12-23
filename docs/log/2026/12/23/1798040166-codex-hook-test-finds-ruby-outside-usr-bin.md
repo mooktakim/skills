@@ -1,0 +1,3 @@
+- Goal: CI failed on Linux with Ruby 2.6 after the push of 6bf261d.
+- Changed: `test_hooks_say_nothing_in_codex_when_the_commands_are_not_on_path` adds the running Ruby's directory to its short PATH. The `ruby:2.6` container has Ruby in /usr/local/bin only, so the hook found none and said nothing. No plugin changed.
+- Verified: failure reproduced and fixed in the `ruby:2.6` container; full suite passes there, on current Ruby and on the macOS system Ruby.

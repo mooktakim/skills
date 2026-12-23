@@ -526,12 +526,14 @@ class ToolsmithTest < Minitest::Test
 
   # Codex sets PLUGIN_ROOT and leaves the plugin's bin/ off PATH.
   def test_hooks_say_nothing_in_codex_when_the_commands_are_not_on_path
-    env = { "TOOLSMITH_ROOT" => fake_root(mode: "block"), "PLUGIN_ROOT" => PLUGIN, "PATH" => "/usr/bin:/bin" }
+    # The Ruby of a container may be outside /usr/bin, and the hooks need one.
+    system = "/usr/bin:/bin:#{File.dirname(RbConfig.ruby)}"
+    env = { "TOOLSMITH_ROOT" => fake_root(mode: "block"), "PLUGIN_ROOT" => PLUGIN, "PATH" => system }
     event = bash_event("sed -i '' 's/a/b/' x.rb")
     %w[pre-bash.sh session-start.sh subagent-start.sh].each do |script|
       result = hook(script, stdin: event, env: env)
       assert_equal ["", 0], [result.out, result.code], script
-      refute_empty hook(script, stdin: event, env: env.merge("PATH" => "#{File.join(PLUGIN, 'bin')}:/usr/bin:/bin")).out, script
+      refute_empty hook(script, stdin: event, env: env.merge("PATH" => "#{File.join(PLUGIN, 'bin')}:#{system}")).out, script
     end
   end
 
