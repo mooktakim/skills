@@ -6,9 +6,11 @@ summary: rails-specialists plugin - standing design constraints, field results, 
 aliases: [specialists, agents, delegation, rails-reviewer, roster]
 created: 2026-10-01
 verified_at: 2026-10-15
-citations: [rails-specialists/agents/rails-reviewer.md, rails-specialists/.claude-plugin/plugin.json]
+citations: [rails-specialists/skills/rails-reviewer/SKILL.md, rails-specialists/.claude-plugin/plugin.json]
 sources: [auto memory rails-specialists-status.md]
 ---
+
+**Current state (2026-12-23, 0.7.0):** two reviewers only, `rails-reviewer` and `rails-security`, each a skill with a thin agent around it. The user agreed to cut the repository from 12 agents to 3 (these two and `design-reviewer`) after three field reviews: since 2026-11-20, rails-reviewer ran 591 times, design-reviewer 406, rails-security 123, minitest-runner 31, component-builder 8, hotwire-builder 2, debugger and performance 1 each, and model, jobs, deploy, and upgrade never. The builders repeated the skill they preloaded, and Claude mostly loaded the skill directly. The rest of this note is history.
 
 Standing constraints from the user's planning choices (2026-08-15), still in force: no `model:` pinning (agents inherit the session model); stack-agnostic (the user rejected baking their personal rails.md tech defaults into the agents); advisor agents (debugger, reviewer, security, performance) stay read-only via `disallowedTools`; no orchestrator agent, and agents never ask the user anything - they stop and return plans or commands in their report.
 

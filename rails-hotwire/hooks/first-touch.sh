@@ -25,7 +25,7 @@ cat <<'JSON'
 {
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
-    "additionalContext": "This is the first time in this session you touch Stimulus controllers, Turbo Streams, or broadcasts. If you have not loaded the rails-hotwire:rails-hotwire skill in this session, load it now and follow it. To build interactive UI (frames, streams, broadcasts, Stimulus) with its views and tests, delegate to rails-hotwire:hotwire-builder when subagents are available."
+    "additionalContext": "This is the first time in this session you touch Stimulus controllers, Turbo Streams, or broadcasts. If you have not loaded the rails-hotwire:rails-hotwire skill in this session, load it now and follow it."
   }
 }
 JSON

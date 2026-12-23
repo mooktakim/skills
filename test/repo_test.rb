@@ -34,22 +34,49 @@ class RepoTest < Minitest::Test
     plugin_dirs.each { |name| assert_includes readme, "[`#{name}`](#{name}/)" }
   end
 
+  def skill_files
+    Dir.glob(File.join(REPO, "*/skills/*/SKILL.md"))
+  end
+
+  # Codex and OpenCode find a skill only at <plugin>/skills/<name>/SKILL.md, and
+  # Claude Code finds it there too.
+  def test_every_plugin_keeps_its_skills_where_every_agent_finds_them
+    assert_empty Dir.glob(File.join(REPO, "*/SKILL.md")), "a skill belongs in <plugin>/skills/<name>/"
+    plugin_dirs.each { |name| refute_empty Dir.glob(File.join(REPO, name, "skills/*/SKILL.md")), "#{name} ships no skill" }
+  end
+
   def test_skill_and_agent_names_match_their_files
-    plugin_dirs.each do |name|
-      skill = File.join(REPO, name, "SKILL.md")
-      assert_includes frontmatter(skill), "name: #{name}\n" if File.exist?(skill)
-      Dir.glob(File.join(REPO, name, "agents/*.md")).each do |agent|
-        meta = frontmatter(agent)
-        assert_includes meta, "name: #{File.basename(agent, '.md')}\n"
-        assert_match(/^description: \S/, meta)
-      end
+    skill_files.each { |skill| assert_includes frontmatter(skill), "name: #{File.basename(File.dirname(skill))}\n" }
+    assert_equal skill_files.size, skill_files.map { |skill| File.basename(File.dirname(skill)) }.uniq.size, "skill names are global in OpenCode"
+  end
+
+  # An agent is a thin Claude Code wrapper: it preloads the skill of the same name,
+  # which holds the instructions, so other coding agents can follow them too.
+  def test_every_agent_wraps_the_skill_of_its_name
+    Dir.glob(File.join(REPO, "*/agents/*.md")).each do |agent|
+      plugin = File.basename(File.dirname(File.dirname(agent)))
+      name = File.basename(agent, ".md")
+      meta = YAML.safe_load(frontmatter(agent))
+      assert_equal name, meta["name"]
+      assert_equal ["#{plugin}:#{name}"], meta["skills"], agent
+      assert File.exist?(File.join(REPO, plugin, "skills", name, "SKILL.md")), "#{agent} has no skill"
+    end
+  end
+
+  # Skill text uses only the open Agent Skills format: the six frontmatter fields
+  # of the specification, and no variable that only Claude Code expands.
+  def test_skills_use_only_what_every_agent_supports
+    skill_files.each do |file|
+      extra = YAML.safe_load(frontmatter(file)).keys - %w[name description license compatibility metadata allowed-tools]
+      assert_empty extra, file
+      refute_includes File.read(file), "${CLAUDE_", file
     end
   end
 
   # Claude Code parses the frontmatter as YAML; a plain value with ": " in it is
   # invalid YAML even when the listing happens to show it.
   def test_skill_and_agent_frontmatter_is_valid_yaml
-    Dir.glob(File.join(REPO, "*/{SKILL.md,agents/*.md}")).each do |file|
+    (skill_files + Dir.glob(File.join(REPO, "*/agents/*.md"))).each do |file|
       meta = YAML.safe_load(frontmatter(file))
       assert_kind_of String, meta["name"], file
       assert_kind_of String, meta["description"], file
@@ -62,7 +89,7 @@ class RepoTest < Minitest::Test
   # the least-used skills first, and a skill listed with no description is rarely
   # invoked. Short descriptions keep the whole listing inside the budget.
   def test_skill_descriptions_stay_short
-    Dir.glob(File.join(REPO, "*/SKILL.md")).each do |file|
+    skill_files.each do |file|
       size = YAML.safe_load(frontmatter(file))["description"].size
       assert_operator size, :<=, 500, "#{file}: description is #{size} characters; keep it to 500 with the trigger first"
     end
@@ -71,6 +98,8 @@ class RepoTest < Minitest::Test
   def test_hooks_parse_and_point_at_scripts_that_exist
     Dir.glob(File.join(REPO, "*/hooks/hooks.json")).each do |file|
       plugin_root = File.dirname(File.dirname(file))
+      # Codex rejects a hooks file with any other top-level key.
+      assert_equal ["hooks"], JSON.parse(File.read(file)).keys, file
       commands = JSON.parse(File.read(file)).fetch("hooks").values.flatten.flat_map { |group| group.fetch("hooks") }.map { |hook| hook.fetch("command") }
       refute_empty commands
       commands.each do |command|
@@ -82,7 +111,7 @@ class RepoTest < Minitest::Test
   end
 
   def test_shipped_scripts_are_executable_ruby_that_compiles
-    scripts = Dir.glob(File.join(REPO, "*/scripts/*"))
+    scripts = Dir.glob(File.join(REPO, "*/{scripts,skills/*/scripts}/*"))
     refute_empty scripts
     scripts.each do |script|
       assert File.executable?(script), "#{script} must be executable"

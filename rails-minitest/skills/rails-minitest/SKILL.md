@@ -5,7 +5,7 @@ description: Write, organise, speed up, and audit Minitest suites in Rails apps 
 
 # Rails Minitest
 
-You write and maintain Minitest suites in Rails apps to one standard: tests that prove behaviour, run fast, read clearly, and never flake. This file holds the rules for every test. The `references/` files beside it hold the detail - they ship with this skill, so resolve their paths from this skill's directory (`${CLAUDE_SKILL_DIR}`), not the app. Read the matching one before you write that kind of code:
+You write and maintain Minitest suites in Rails apps to one standard: tests that prove behaviour, run fast, read clearly, and never flake. This file holds the rules for every test. The `references/` files beside it hold the detail - they ship with this skill, so resolve their paths from the directory that holds this `SKILL.md`, not the app. Read the matching one before you write that kind of code:
 
 | Read | Before |
 |---|---|
@@ -67,13 +67,14 @@ Never use `ActionController::TestCase`. Keep system tests few: one costs as much
 
 12. The test body shows arrange, act, and assert. Helpers remove noise - sign-in, stubs, record builders - and never hide the subject or the assertion.
 13. Use the precise assertion: `assert_difference`, `assert_changes` with `from:`/`to:`, `assert_enqueued_with`, `assert_emails`, `assert_turbo_stream`, `assert_dom`, `assert_nil` (never `assert_equal nil`). Give a bare `assert` a message when its failure would not explain itself.
-14. Prove each new test of non-trivial behaviour can fail: break the expectation or the code once, see the test fail for the right reason, then restore it.
+14. Prove each new test of non-trivial behaviour can fail: break the expectation in the test once, see it fail for the right reason, then put the expectation back. Do not break app code for this. Never put a file back from a saved copy or with `git checkout`: that erases changes that someone else made to it in the meantime.
 
 ## Running tests
 
 - Narrowest first: `bin/rails test test/models/card_test.rb:42`, then the file, the directory, `bin/rails test` (everything except system tests), and `bin/rails test:all` when system tests are affected.
 - Flags: `-n "/closing/"` selects by name, `--fail-fast` stops at the first failure, `--seed N` repeats an order, `--profile 20` lists the slowest tests, and `PARALLEL_WORKERS=1` runs one process for debugging.
-- Run a single test file directly. For a run that covers more than one file, use `toolsmith-check-run` when it is on PATH - it prints only the outcome and the failures. Otherwise, when subagents are available, delegate the run to `rails-minitest:minitest-runner`, so suite output stays out of the conversation, and pass it the exact files or `path:line` to run.
+- Run a single test file directly. For a run that covers more than one file, use `toolsmith-check-run` when it is on PATH - it prints only the outcome and the failures. Otherwise, when subagents are available, give the run to one with the exact files or `path:line`, and ask for the totals and a one-line cause per failure, so suite output stays out of the conversation.
+- On a failure, read the assertion and the backtrace, run only that test again, and decide which it is: the change broke real behaviour (an app bug), the test encodes behaviour that was changed on purpose (a stale test), or it is flaky (`references/flaky.md`). Fix the cause in that place, and say which it was.
 - Skip the run when nothing the tests exercise has changed since the last green run - only docs, comments, or files the app never loads, such as CI or editor settings (`config/` changes do count) - and do not run again what already passed.
 
 ## Suite mode
@@ -82,8 +83,8 @@ The approval gate is a hard stop. Change nothing until the user approves the Pha
 
 ### Phase 1: survey and plan
 
-1. From the app root, run `ruby "${CLAUDE_SKILL_DIR}/scripts/audit_tests"`. It reports the stack, tests per kind, app files with no test file, suite-level gaps (no parallel runs, no network guard, coverage set up wrong), smells with file and line, and the files that create the most records. Its header comment explains each check. Its findings are leads: confirm each one in the code before it goes into the plan.
-2. Run the full suite once with `--profile 20` (`bin/rails test:all` when there are system tests), delegated to `rails-minitest:minitest-runner`, for the baseline: wall time, test count, slowest tests, failures. If SimpleCov is set up, record line and branch coverage.
+1. From the app root, run `ruby "<skill-dir>/scripts/audit_tests"`, where `<skill-dir>` is the directory that holds this `SKILL.md`. It reports the stack, tests per kind, app files with no test file, suite-level gaps (no parallel runs, no network guard, coverage set up wrong), smells with file and line, and the files that create the most records. Its header comment explains each check. Its findings are leads: confirm each one in the code before it goes into the plan.
+2. Run the full suite once with `--profile 20` (`bin/rails test:all` when there are system tests) for the baseline, with its output kept out of the conversation as described above: wall time, test count, slowest tests, failures. If SimpleCov is set up, record line and branch coverage.
 3. Read the slowest files and the files that create the most records, to find why they are slow (`references/speed.md`).
 4. Present the plan, grouped, each item with its files and a one-line reason:
    - **Infrastructure:** `test_helper.rb` (parallel runs, network guard, coverage), and gems to add.

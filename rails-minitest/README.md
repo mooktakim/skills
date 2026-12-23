@@ -21,8 +21,7 @@ Minitest only. RSpec apps are out of scope: the skill and the agent stop and say
   - `speed.md`, `coverage.md` (SimpleCov 1.x with parallel workers, branch and view coverage, change coverage), `flaky.md` (reproduce, then a table of causes and fixes).
 - **A suite mode** - set up, audit, speed up, or reorganise a whole suite: survey, plan, your approval, apply, verify (two seeds, time and coverage before and after).
 - **`scripts/audit_tests`** - a read-only survey the suite mode runs from the skill's directory (plain Ruby, standard library, Ruby 2.6+). It reports the stack, tests per kind, app files with no test file, suite-level gaps (no parallel runs, no network guard, coverage set up wrong, no fixture validity test), smells with file and line (`sleep`, unconditional `skip`, `ActionController::TestCase`, Minitest 6 breakages, login through the form), and the files that create the most records. Nothing is copied into the app.
-- **The `minitest-runner` agent** (`rails-minitest:minitest-runner`) - writes tests for a finished change, diagnoses failing, flaky, or slow tests, and runs suites with a summary instead of a wall of output when `toolsmith-check-run` is not installed. The skill is preloaded into it.
-- **A `SessionStart` hook** - in Rails apps tested with Minitest only, it tells the main session to load the skill before test work and to delegate test runs to the agent.
+- **A `SessionStart` hook** - in Rails apps tested with Minitest only, it tells the main session to load the skill before test work, and how to run suites without filling the conversation with their output.
 
 ## Where the standard comes from
 
@@ -30,11 +29,11 @@ The Rails testing guide and the Rails source, the test suite of 37signals' open-
 
 ## Upgrading from rails-specialists
 
-This plugin replaces the `rails-tester` agent that `rails-specialists` shipped before version 0.4.0; the agent is now `rails-minitest:minitest-runner`.
+This plugin replaces the `rails-tester` agent that `rails-specialists` shipped before version 0.4.0; the `minitest-runner` agent that followed it was removed in 0.4.0, because the skill does the same work.
 
 ## Usage
 
-Work as usual: when you ask for tests or a change that needs them, the skill loads, and test runs go to the agent. For the whole suite, ask in plain words - "audit our test suite", "make the tests faster", "set up coverage" - or invoke the skill directly with `/rails-minitest:rails-minitest`.
+Work as usual: when you ask for tests or a change that needs them, the skill loads. For the whole suite, ask in plain words - "audit our test suite", "make the tests faster", "set up coverage" - or invoke the skill directly with `/rails-minitest:rails-minitest`.
 
 ## Requirements
 

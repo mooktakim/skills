@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# PreToolUse guard for Write, Edit, MultiEdit, and Bash in Rails apps: refuses to
+# PreToolUse guard for Write, Edit, MultiEdit, Bash, and Codex's apply_patch in Rails apps: refuses to
 # write files the framework must write - a new migration (bin/rails generate
 # picks its timestamp and version), the schema dumps, encrypted credentials, and
 # Gemfile.lock - and tells Claude the command to use instead. Editing a migration
@@ -15,6 +15,8 @@ MIGRATION = %r{\A(.*?)/db/((?:\w+_)?migrate)/(\d+)_\w+\.rb\z}.freeze
 SCHEMA = %r{\A(.*?)/db/[^/]*(?:schema[^/]*\.rb|structure[^/]*\.sql)\z}.freeze
 CREDENTIALS = %r{\A(.*?)/config/(?:[^/]+/)*[^/]+\.enc\z}.freeze
 LOCKFILE = %r{\A(.*?)/(?:Gemfile\.lock|gems\.locked)\z}.freeze
+# The files a Codex apply_patch call writes, from its patch text.
+PATCHED = /^\*\*\* (?:Add File|Update File|Move to): (.+?)\s*$/.freeze
 # A Bash token that names one of the protected kinds of file. A migration may be
 # named by a glob (db/migrate/*_create_users.rb).
 PATH_TOKEN = %r{[^\s'"<>|;&]*(?:db/(?:\w+_)?migrate/[\d*][\w*]*\.rb|db/[^/\s'"]*(?:schema[^/\s'"]*\.rb|structure[^/\s'"]*\.sql)|config/[^\s'"]*\.enc|Gemfile\.lock|gems\.locked)}.freeze
@@ -130,12 +132,15 @@ project = ENV["CLAUDE_PROJECT_DIR"].to_s.empty? ? cwd : ENV["CLAUDE_PROJECT_DIR"
 reasons = []
 notes = []
 case tool
-when "Write", "Edit", "MultiEdit"
-  path = File.expand_path(tool_input["file_path"].to_s, cwd)
-  if (reason = refusal(path, project))
-    reasons << reason
-  elsif (note = applied_note(path))
-    notes << note
+when "Write", "Edit", "MultiEdit", "apply_patch"
+  files = tool == "apply_patch" ? tool_input["command"].to_s.scan(PATCHED).flatten : [tool_input["file_path"].to_s]
+  files.each do |file|
+    path = File.expand_path(file, cwd)
+    if (reason = refusal(path, project))
+      reasons << reason
+    elsif (note = applied_note(path))
+      notes << note
+    end
   end
 when "Bash"
   writes_in_bash(tool_input["command"].to_s, cwd).each do |target|

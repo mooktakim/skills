@@ -5,7 +5,7 @@ description: Write, compose, and test ViewComponent components in Rails apps and
 
 # Rails ViewComponent
 
-You build ViewComponent libraries to one standard: components that are small, composable, explicit about their inputs, safe to render anywhere - a page, a Turbo Stream, a broadcast job - and tested through their output. This file holds the rules for every component. The `references/` files beside it hold the detail - they ship with this skill, so resolve their paths from this skill's directory (`${CLAUDE_SKILL_DIR}`), not the app. Read the matching one before you write that kind of code:
+You build ViewComponent libraries to one standard: components that are small, composable, explicit about their inputs, safe to render anywhere - a page, a Turbo Stream, a broadcast job - and tested through their output. This file holds the rules for every component. The `references/` files beside it hold the detail - they ship with this skill, so resolve their paths from the directory that holds this `SKILL.md`, not the app. Read the matching one before you write that kind of code:
 
 | Read | Before |
 |---|---|
@@ -29,8 +29,6 @@ This skill is about structure, code, and tests. It sets no visual rules: colours
 - **Writing mode** - components that belong to a change, or components the user asks for. Follow the rules below. A component, its preview, and its test that belong to the change need no approval step.
 - **Library mode** - the user asks to audit, set up, upgrade, or reorganise the component library. Follow "Library mode" at the end: survey, plan, approval, apply, verify.
 
-In the main conversation, when subagents are available, hand component work to `rails-view-component:component-builder` (it has this skill loaded) and pass it the change's intent, the pages or records involved, and any design-system spec that applies. Do a one-line fix yourself. In library mode the agent returns the Phase 1 plan; get the user's approval, then call it again with the approved plan.
-
 ## Detect first
 
 1. Read `Gemfile.lock`: the `view_component` version, and `turbo-rails`, `stimulus-rails`, `importmap-rails` or `jsbundling-rails` or `vite_rails`, `lookbook`, and any forms gem (`simple_form`, `view_component-form`, ...). With no `view_component`, stop: adding the gem is a library-mode change that needs approval. Below 4.0, read `references/upgrade.md` before writing anything, because v3 APIs differ. Below 4.14, tell the user once that 4.14 fixes a security issue (CVE-2026-54497).
@@ -44,7 +42,7 @@ The app's settled conventions win on style: file layout, template style, namespa
 
 **When and where**
 
-1. Make a component for markup that has its own inputs, logic, or states, or that repeats. Keep a single-use page section in the view until a second use appears; extract a shared component on the third. A helper that returns HTML becomes a component; a helper that returns a plain value stays a helper.
+1. Search for an existing component that already does the job first, and extend it only when the new need fits its purpose. Make a component for markup that has its own inputs, logic, or states, or that repeats. Keep a single-use page section in the view until a second use appears; extract a shared component on the third. A helper that returns HTML becomes a component; a helper that returns a plain value stays a helper.
 2. Every component inherits `ApplicationComponent` (or a base class built on it). The base class holds shared infrastructure only - helper includes, attribute merging, the Stimulus identifier - never feature behaviour.
 3. Namespace by domain or feature (`Billing::InvoiceRowComponent`), with generic building blocks in one shared namespace. Name a component after what it renders, end it in `Component`, and put it at the matching path under `app/components/`.
 
@@ -69,10 +67,13 @@ The app's settled conventions win on style: file layout, template style, namespa
 14. **(hard)** Every id is derived from records (`dom_id`) and stable across renders - never `SecureRandom` or `object_id`. A component that a Turbo Stream or a broadcast targets carries that id on its root element.
 15. **(hard)** Pass a block to `render`, not to `.new`: `render(Foo.new(x)) { "Delete" }` or `render Foo.new(x) do ... end`. In `render Foo.new(x) { "Delete" }` the braces bind to `.new` and the content is lost.
 
-**Tests and previews**
+**In the same change**
 
-16. Every component has a test file that renders it and asserts on its output, for each state and option its API defines. Test the HTML, never private methods. See `references/testing.md`; the rails-minitest skill's rules apply to these tests when it is installed.
-17. Every component with more than one state or option has a preview with one example per state, built from unsaved records so it needs no data, and one test renders every preview.
+16. Change the callers with the component: views, controller `render` calls, Turbo Stream templates, model broadcast callbacks. The caller loads and preloads what the component needs.
+17. Every component has a test file that renders it and asserts on its output, for each state and option its API defines. Test the HTML, never private methods. See `references/testing.md`; the rails-minitest skill's rules apply to these tests when it is installed.
+18. Every component with more than one state or option has a preview with one example per state, built from unsaved records so it needs no data, and one test renders every preview.
+
+**Verify in a browser.** When the app can run, look at the preview or the page, and for Turbo work see the stream or broadcast arrive. Say so when you could not.
 
 ## Library mode
 
@@ -80,8 +81,8 @@ The approval gate is a hard stop. Change nothing until the user approves the Pha
 
 ### Phase 1: survey and plan
 
-1. From the app root, run `ruby "${CLAUDE_SKILL_DIR}/scripts/audit_components"`. It reports the stack, components per namespace, base classes, template styles, components with no preview or test, and findings with file and line. Its header comment explains each rule. Its findings are leads: confirm each one in the code before it goes into the plan.
-2. Run the component tests once for the baseline (`bin/rails test test/components`), delegated to `rails-minitest:minitest-runner` when that agent is available.
+1. From the app root, run `ruby "<skill-dir>/scripts/audit_components"`, where `<skill-dir>` is the directory that holds this `SKILL.md`. It reports the stack, components per namespace, base classes, template styles, components with no preview or test, and findings with file and line. Its header comment explains each rule. Its findings are leads: confirm each one in the code before it goes into the plan.
+2. Run the component tests once for the baseline (`bin/rails test test/components`).
 3. Present the plan, grouped, each item with its files and a one-line reason:
    - **Upgrade:** the ViewComponent version, renamed config, removed APIs (`references/upgrade.md`).
    - **Infrastructure:** `ApplicationComponent`, generator settings, preview setup, Stimulus controller loading, `TurboViewComponent`.

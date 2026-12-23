@@ -3,12 +3,14 @@ id: rails-minitest
 type: architecture
 status: active
 summary: rails-minitest plugin (2026-10-08) - user decisions behind it, how it was verified, and the open fixtures-vs-factory_bot question
-aliases: [minitest, tests, fixtures, minitest-runner, audit_tests]
+aliases: [minitest, tests, fixtures, audit_tests]
 created: 2026-10-08
 verified_at: 2026-10-15
-citations: [rails-minitest/agents/minitest-runner.md, rails-minitest/scripts/audit_tests]
+citations: [rails-minitest/skills/rails-minitest/SKILL.md, rails-minitest/skills/rails-minitest/scripts/audit_tests]
 sources: [auto memory rails-minitest-status.md]
 ---
+
+The `minitest-runner` agent was removed on 2026-12-23 (0.4.0); see [rails-specialists](rails-specialists.md). Its "prove it can fail" step had put back saved copies of app files over other agents' edits, so rule 14 now breaks only the test's expectation.
 
 Built 2026-10-08 from a research request ("best standards for Rails Minitest, every kind"). User decisions: a separate skill plugin with the tester agent inside it, removed from rails-specialists (user proposed this over my "skill + one-line pointer" plan); **Minitest only** - no RSpec support, by explicit choice; "specialise it and make sure it's done the best way possible".
 

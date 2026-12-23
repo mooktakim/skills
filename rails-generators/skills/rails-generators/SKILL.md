@@ -7,7 +7,7 @@ description: Run the Rails, Bundler, and gem commands that write files instead o
 
 When Rails, Bundler, or a gem has a command that writes a file, you run the command and then edit what it wrote. You never write that file from scratch, and never edit a file the framework owns. Commands get the details right that hand-written files get wrong: migration timestamps and version tags, the test and fixture beside a model, routes, Stimulus and Action Cable registration, vendored JavaScript, encrypted credentials, and the app's own generator settings.
 
-The `references/` files beside this file hold the detail. They ship with this skill, so resolve their paths from this skill's directory (`${CLAUDE_SKILL_DIR}`), not the app. Read the matching one first:
+The `references/` files beside this file hold the detail. They ship with this skill, so resolve their paths from the directory that holds this `SKILL.md`, not the app. Read the matching one first:
 
 | Read | Before |
 |---|---|

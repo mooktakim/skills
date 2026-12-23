@@ -1,5 +1,4 @@
 {
-  "description": "rails-design-system: design-token enforcement on edits (Write, Edit, and Bash) and turn ends, a weekly maintenance notice, and when to delegate to the design-reviewer agent",
   "hooks": {
     "PostToolUse": [
       {

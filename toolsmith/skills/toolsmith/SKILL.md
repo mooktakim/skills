@@ -9,7 +9,7 @@ Toolsmith turns Bash patterns that Claude repeats into small commands with one j
 
 ## Where to work
 
-The plugin directory is `${CLAUDE_SKILL_DIR}`. When it is inside `~/.claude/plugins/cache`, it is an installed copy: ask the user for the path of their checkout (the repository that holds `toolsmith/`) and work there. Below, `$T` means the plugin directory in that checkout. Follow the checkout's own CLAUDE.md for commits, tests and history.
+The plugin directory is two levels above the directory that holds this `SKILL.md`. When it is inside `~/.claude/plugins/cache`, it is an installed copy: ask the user for the path of their checkout (the repository that holds `toolsmith/`) and work there. Below, `$T` means the plugin directory in that checkout. Follow the checkout's own CLAUDE.md for commits, tests and history.
 
 ## 1. Scan for opportunities
 
@@ -23,7 +23,7 @@ The plugin directory is `${CLAUDE_SKILL_DIR}`. When it is inside `~/.claude/plug
 
 One tool at a time, after the user chose it.
 
-1. Read `references/contract.md`. Every rule in it is a requirement.
+1. Read `$T/references/contract.md`. Every rule in it is a requirement.
 2. Write the design as `crates/<object>-<verb>/tool.json` first, beside the existing tools' manifests: intent, usage, use_when, not_for, input, options, output, exit codes, examples (including a failure), `family`, `"mode": "remind"`, and today's date as `added`. Check the name: `type -a <name>` and `brew info --formula <name>` must find nothing.
 3. Show the user the name, intent, usage and examples. Wait for approval of the design.
 4. Write the crate: a `Cargo.toml` like an existing tool's, and `src/main.rs` that starts with `Tool::new(include_str!("../tool.json"))`, passes the arguments through `handle_guide_flags`, and leaves through `tool.exit`, `tool.fail` or `tool.usage_error`. Use the standard library only. Put unit tests for the logic in the crate.

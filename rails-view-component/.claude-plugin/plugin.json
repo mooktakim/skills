@@ -1,7 +1,7 @@
 {
   "name": "rails-view-component",
-  "version": "0.4.1",
-  "description": "ViewComponent for Rails apps: a skill with the standard for organising, writing, composing, and testing components, Turbo Streams, frames, broadcasts and morphing, Stimulus beside components, forms with the app's own builder, previews, the v4 upgrade, and a library audit, plus a component-builder agent that builds components to it",
+  "version": "0.5.0",
+  "description": "ViewComponent for Rails apps: a skill with the standard for organising, writing, composing, and testing components, Turbo Streams, frames, broadcasts and morphing, Stimulus beside components, forms with the app's own builder, previews, the v4 upgrade, and a library audit",
   "author": { "name": "Mooktakim Ahmed", "email": "mooktakim@fluxter.co.uk" },
   "homepage": "https://github.com/mooktakim/skills",
   "repository": "https://github.com/mooktakim/skills",

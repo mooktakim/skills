@@ -31,7 +31,8 @@ while IFS= read -r app; do
   out=$("$audit" 2>/dev/null) || continue
   findings=$(awk -F': ' '/^== / { n += $NF } END { print n + 0 }' <<<"$out")
   [ "$findings" -gt 0 ] && reasons+=("${label}bin/audit_design reports $findings finding(s)")
-  [ -f "$plugin/scripts/audit_design" ] && ! cmp -s "$plugin/scripts/audit_design" "$audit" \
+  shipped="$plugin/skills/rails-design-system/scripts/audit_design"
+  [ -f "$shipped" ] && ! cmp -s "$shipped" "$audit" \
     && reasons+=("${label}bin/audit_design differs from the installed skill version")
   # The plugin ships the enforcement hooks now; entries an older skill version wrote
   # into the project settings would run the checks twice (or fail from subfolders).

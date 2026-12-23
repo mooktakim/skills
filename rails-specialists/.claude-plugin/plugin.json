@@ -1,7 +1,7 @@
 {
   "name": "rails-specialists",
-  "version": "0.6.1",
-  "description": "A team of Rails specialist agents: models, jobs, debugging, review, security, performance, deploy, and upgrades",
+  "version": "0.7.0",
+  "description": "Two read-only Rails reviewers, each a skill with a small agent around it: code review (correctness, conventions, migration safety, layering) and security audit",
   "author": { "name": "Mooktakim Ahmed", "email": "mooktakim@fluxter.co.uk" },
   "homepage": "https://github.com/mooktakim/skills",
   "repository": "https://github.com/mooktakim/skills",

@@ -298,7 +298,7 @@ class AuditDesignTest < Minitest::Test
 
   def test_audit_root_lets_another_copy_audit_the_project
     append "app/views/x/a.html.erb", %(<p class="bg-gray-100">x</p>\n)
-    plugin_copy = File.join(REPO, "rails-design-system/scripts/audit_design")
+    plugin_copy = File.join(REPO, "rails-design-system/skills/rails-design-system/scripts/audit_design")
     out, _err, status = Open3.capture3({ "AUDIT_ROOT" => @dir }, ruby_bin, plugin_copy, "--strict", chdir: Dir.tmpdir)
     assert_equal 1, status.exitstatus
     assert_includes out, "app/views/x/a.html.erb:2:"

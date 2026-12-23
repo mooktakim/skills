@@ -6,7 +6,7 @@ summary: rails-generators plugin - why it exists (hand-written migrations), PreT
 aliases: [generators, migrations, guard, schema.rb]
 created: 2026-10-09
 verified_at: 2026-10-15
-citations: [rails-generators/hooks/guard.sh, rails-generators/SKILL.md]
+citations: [rails-generators/hooks/guard.sh, rails-generators/skills/rails-generators/SKILL.md]
 sources: [auto memory rails-generators-status.md]
 ---
 

@@ -13,8 +13,7 @@
 #   read   PostToolUse (Read)           Claude read a CLAUDE.md or AGENTS.md itself
 #   stop   Stop                         files changed since the session started,
 #                                       by any tool - Bash edits included
-root=${CLAUDE_PROJECT_DIR:-}
-[ -n "$root" ] || exit 0
+root=${CLAUDE_PROJECT_DIR:-$PWD}
 input=$(cat)
 . "$(dirname "$0")/rails-apps.sh"
 # A session start searches for the apps again; the other events use the list.

@@ -3,12 +3,14 @@ id: rails-hotwire
 type: architecture
 status: active
 summary: rails-hotwire skill plugin (2026-10-09) - scope, user conventions it encodes, and the open agent and old-skill questions
-aliases: [hotwire, turbo, stimulus, hotwire-builder, audit_hotwire]
+aliases: [hotwire, turbo, stimulus, audit_hotwire]
 created: 2026-10-09
 verified_at: 2026-10-15
-citations: [rails-hotwire/agents/hotwire-builder.md, rails-hotwire/scripts/audit_hotwire]
+citations: [rails-hotwire/skills/rails-hotwire/SKILL.md, rails-hotwire/skills/rails-hotwire/scripts/audit_hotwire]
 sources: [auto memory rails-hotwire-status.md]
 ---
+
+The `hotwire-builder` agent was removed on 2026-12-23 (0.5.0); see [rails-specialists](rails-specialists.md).
 
 Built 2026-10-09 (0.1.0) on request ("deep research on hotwire ... create the best skill"), same method as [rails-view-component-status](rails-view-component.md). Skill only; no agent was asked for.
 

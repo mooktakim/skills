@@ -28,6 +28,8 @@ require "json"
 
 ROOTS = %w[app lib test spec].freeze # the directories rails-context writes context files in
 IMPORT = /^@(?:\.\/)?AGENTS\.md[ \t]*$/.freeze
+# The files a Codex apply_patch call writes, from its patch text.
+PATCHED = /^\*\*\* (?:Add File|Update File|Move to): (.+?)\s*$/.freeze
 
 def context_file?(dir)
   File.file?(File.join(dir, "CLAUDE.md")) || File.file?(File.join(dir, "AGENTS.md"))
@@ -65,6 +67,7 @@ candidates =
   case tool
   when "Write", "Edit" then [tool_input["file_path"]]
   when "Grep" then [tool_input["path"]]
+  when "apply_patch" then tool_input["command"].to_s.scan(PATCHED).flatten
   when "Bash"
     tool_input["command"].to_s.split(%r{[\s;|&<>()`'"=:,{}*?\[\]]+}).reject { |word| word.empty? || word.start_with?("-") }
   else []
@@ -143,7 +146,7 @@ end
 puts JSON.generate(
   "hookSpecificOutput" => {
     "hookEventName" => "PostToolUse",
-    "additionalContext" => "Directory context for the code this #{tool} call touched (Claude Code loads it " \
-                           "automatically only on Read). Follow it like any CLAUDE.md:\n\n#{context.join("\n\n")}"
+    "additionalContext" => "Directory context for the code this #{tool} call touched, which was " \
+                           "not loaded automatically. Follow it like any AGENTS.md or CLAUDE.md:\n\n#{context.join("\n\n")}"
   }
 )

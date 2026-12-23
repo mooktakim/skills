@@ -25,6 +25,34 @@ Then install the plugins you want:
 
 Run `/plugin` to browse and manage everything interactively, and `/plugin marketplace update mooktakim` to pick up new versions. Start a new session after installing, so the plugin's hooks and commands load.
 
+### Codex and OpenCode
+
+The skills use the open [Agent Skills](https://agentskills.io) format, so other coding agents can load them too.
+
+**Codex** reads the same marketplace and runs the same hooks:
+
+```
+codex plugin marketplace add mooktakim/skills
+codex plugin add rails-context@mooktakim
+```
+
+Codex asks you to review and trust each hook before it runs. It does not put a plugin's commands on PATH: to use the `toolsmith-*` and `project-log` commands there, add the `bin/` directories of those plugins, from a clone of this repository, to your PATH.
+
+**OpenCode** loads the skills, but not the hooks or commands. Clone this repository and name it in `~/.config/opencode/opencode.json`:
+
+```json
+{ "skills": ["~/path/to/skills"] }
+```
+
+What works where:
+
+| | Claude Code | Codex | OpenCode |
+|---|---|---|---|
+| Skills | yes | yes | yes |
+| Hooks | yes | yes, after you trust them | no |
+| Reviewers | as agents with the edit tools off | as subagents that follow the skill | as subagents that follow the skill |
+| Commands on PATH | yes | add them yourself | add them yourself |
+
 ## Plugins
 
 ### Rails
@@ -33,11 +61,11 @@ Run `/plugin` to browse and manage everything interactively, and `/plugin market
 |--------|--------------|
 | [`rails-context`](rails-context/) | Per-directory `AGENTS.md` context files across a Rails app, so Claude inherits each directory's conventions, with a drift audit and hooks that keep them current. |
 | [`rails-design-system`](rails-design-system/) | Codifies the app's UI into a design system on Tailwind CSS v4 (role tokens, component specs, page patterns), enforced at edit time and in CI, with a design-reviewer agent. |
-| [`rails-hotwire`](rails-hotwire/) | One standard for Turbo Drive, Frames, Streams, broadcasts, morphing, and Stimulus, with an app audit and a `hotwire-builder` agent. |
-| [`rails-view-component`](rails-view-component/) | One standard for ViewComponent libraries: writing, composing, testing, and wiring components into Turbo and Stimulus, with a library audit and a `component-builder` agent. |
-| [`rails-minitest`](rails-minitest/) | One standard for Minitest suites: every kind of test, fixtures, helpers, speed, coverage, and flaky tests, with a suite audit and a `minitest-runner` agent. |
+| [`rails-hotwire`](rails-hotwire/) | One standard for Turbo Drive, Frames, Streams, broadcasts, morphing, and Stimulus, with an app audit. |
+| [`rails-view-component`](rails-view-component/) | One standard for ViewComponent libraries: writing, composing, testing, and wiring components into Turbo and Stimulus, with a library audit. |
+| [`rails-minitest`](rails-minitest/) | One standard for Minitest suites: every kind of test, fixtures, helpers, speed, coverage, and flaky tests, with a suite audit. |
 | [`rails-generators`](rails-generators/) | Makes Claude use Rails generators and commands instead of hand-writing their files, with a guard against hand-written migrations and edits to generated files. |
-| [`rails-specialists`](rails-specialists/) | Eight specialist agents for models, jobs, debugging, review, security, performance, deployment, and upgrades, each following the project's own stack. |
+| [`rails-specialists`](rails-specialists/) | Two read-only reviewers, for code and for security, that check a change before you commit it. |
 
 ### Any project
 
@@ -76,17 +104,17 @@ The Rails plugins work alone, and each one knows about the others:
 - **`rails-context`** documents how the code is written, directory by directory. **`rails-design-system`** documents how the UI looks. **`capture`** routes any new rule you state into the right one of those files.
 - **`rails-hotwire`**, **`rails-view-component`**, and **`rails-minitest`** set the standard for how interactive UI, components, and tests are built. None of them sets visual rules: those come from the design system.
 - **`rails-generators`** keeps Claude on the framework's own commands for every file Rails can generate.
-- **`rails-specialists`** reviews, debugs, and audits the result. Its `rails-reviewer` runs in parallel with the design system's `design-reviewer` when both apply.
+- **`rails-specialists`** reviews the result. Its `rails-reviewer` runs in parallel with the design system's `design-reviewer` when both apply.
 
 ## Requirements
 
-- [Claude Code](https://code.claude.com) CLI or desktop app, to install and run the plugins.
+- [Claude Code](https://code.claude.com), or [Codex or OpenCode](#codex-and-opencode).
 - Ruby for the hooks and audit scripts. Any Ruby from 2.6 works, including the macOS system Ruby.
 - [Rust](https://rustup.rs) (`cargo`) for `toolsmith` and `project-log`, which build their commands on first use.
 
 ## Development
 
-Every plugin is a directory at the repository root with a `.claude-plugin/plugin.json` manifest and a `SKILL.md`, an `agents/` directory, or both. [`AGENTS.md`](AGENTS.md) holds the full authoring conventions, and [`docs/`](docs/) holds this repository's own notes (design decisions and a log of past work), not user documentation.
+Every plugin is a directory at the repository root with a `.claude-plugin/plugin.json` manifest and its skills in `skills/<name>/SKILL.md`. [`AGENTS.md`](AGENTS.md) holds the full authoring conventions, and [`docs/`](docs/) holds this repository's own notes (design decisions and a log of past work), not user documentation.
 
 ```sh
 bin/test                          # Minitest suite: runs the real scripts and hooks in throwaway git repos

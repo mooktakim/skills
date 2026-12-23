@@ -8,7 +8,7 @@ A hand-authored collection of Claude Code skills, not limited to any one domain 
 
 ## Scripts and tests
 
-Scripts a plugin copies into apps (`<plugin>/scripts/`, e.g. `audit_design`, `audit_context`) are plain Ruby, standard library only, compatible with Ruby 2.6+ (macOS still ships 2.6 as `/usr/bin/ruby`): every Rails app has Ruby, and one regex engine behaves the same on macOS and Linux CI. Hook scripts (`<plugin>/hooks/*.sh`) stay small `bash` wrappers. The Rails plugins' hooks find the project's apps only through `hooks/rails-apps.sh`, which keeps one list for all of them and is byte-identical in every Rails plugin (`test/hooks_test.rb` checks): change every copy together, and never add another app search to a hook. Never embed a script in a `SKILL.md`; the skill copies the file with `${CLAUDE_SKILL_DIR}`.
+Scripts a skill runs or copies into apps (`<plugin>/skills/<skill>/scripts/`, e.g. `audit_design`, `audit_context`) and scripts only a hook runs (`<plugin>/scripts/`) are plain Ruby, standard library only, compatible with Ruby 2.6+ (macOS still ships 2.6 as `/usr/bin/ruby`): every Rails app has Ruby, and one regex engine behaves the same on macOS and Linux CI. Hook scripts (`<plugin>/hooks/*.sh`) stay small `bash` wrappers. The Rails plugins' hooks find the project's apps only through `hooks/rails-apps.sh`, which keeps one list for all of them and is byte-identical in every Rails plugin (`test/hooks_test.rb` checks): change every copy together, and never add another app search to a hook. Never embed a script in a `SKILL.md`; the skill names the file by its path from the directory that holds the `SKILL.md`.
 
 The `toolsmith` plugin is the exception: its tools are Rust crates (`toolsmith/crates/`, standard library only), built on demand by `toolsmith/libexec/shim` and held to `toolsmith/references/contract.md`. Its hooks and analysis scripts follow the Ruby rules above. `project-log` is the second exception: its `project-log` command is one Rust crate (`project-log/src/`, standard library only) that the plugin puts on PATH and `project-log/bin/project-log` builds on demand; projects and their CI install it with `cargo install` instead of copying a script.
 
@@ -16,22 +16,24 @@ The `toolsmith` plugin is the exception: its tools are Rust crates (`toolsmith/c
 
 ## Repository structure
 
-The repo is a Claude Code plugin marketplace (named `mooktakim` — the install handle after `@`) where each skill is its own plugin, living in a directory at the repo root:
+The repo is a Claude Code plugin marketplace (named `mooktakim` — the install handle after `@`) where each plugin lives in a directory at the repo root, usually with one skill of the same name:
 
 ```
 .claude-plugin/marketplace.json    # marketplace manifest; one plugins[] entry per plugin
 <plugin-name>/
   .claude-plugin/plugin.json       # plugin manifest (name matches the directory)
-  SKILL.md             # skill plugins: frontmatter + instructions, at the plugin root
-  agents/<name>.md     # agent plugins: one file per subagent
+  skills/<name>/SKILL.md   # frontmatter + instructions; Codex and OpenCode look only here
+  skills/<name>/<files>    # optional: scripts, templates, references the skill uses
+  agents/<name>.md     # optional: a thin Claude Code agent around the skill of that name
   hooks/hooks.json     # optional: plugin-shipped hooks; commands use ${CLAUDE_PLUGIN_ROOT}
-  <supporting files>   # optional: scripts, templates, references
 ```
 
-A plugin ships a `SKILL.md`, an `agents/` directory, or both. Adding a new plugin means creating its directory (with `SKILL.md` and/or `agents/`, plus `plugin.json` and a human-facing `README.md`) AND adding a matching entry to the `plugins` array in `marketplace.json` — the marketplace only offers what that array lists — AND a row in the root `README.md` skills table. Plugin and directory names must all match. Run `claude plugin validate .` and `claude plugin validate <plugin-name>` after changes. Installed skills and agents are namespaced by plugin: `<plugin-name>:<skill-or-agent-name>`.
+Adding a new plugin means creating its directory (with `skills/<name>/SKILL.md`, plus `plugin.json` and a human-facing `README.md`) AND adding a matching entry to the `plugins` array in `marketplace.json` — the marketplace only offers what that array lists — AND a row in the root `README.md` skills table. Plugin and directory names must all match. Run `claude plugin validate .` and `claude plugin validate <plugin-name>` after changes. Installed skills and agents are namespaced by plugin: `<plugin-name>:<skill-or-agent-name>`.
 
+- **Skills work in every coding agent.** Claude Code, Codex, and OpenCode load the same files, so a skill uses only the open [Agent Skills](https://agentskills.io/specification) frontmatter fields, no `${CLAUDE_...}` variable, and plain relative paths. Name it for its task: Codex may show the model only the name. When a step needs a subagent, say what to do where there are none. `hooks.json` holds only the `hooks` key (Codex rejects any other), and a hook must also work in Codex: no `CLAUDE_PROJECT_DIR` (fall back to `$PWD`), and file edits arrive as `apply_patch` with the paths in the patch text. `test/repo_test.rb` and `test/hooks_test.rb` check these.
 - `SKILL.md` starts with YAML frontmatter containing `name` and `description`, followed by the skill body in markdown. `name` must match the directory name: lowercase, hyphen-separated.
 - The `description` is what Claude reads to decide whether to trigger the skill — write it as *what the skill does + when to use it* (including trigger phrases), not a summary of the body. It is the only part loaded before invocation. Keep it to 500 characters with the trigger first (`test/repo_test.rb` checks): when the skill listing is over budget, Claude Code drops the descriptions of the least-used skills first, and a skill listed by bare name is rarely invoked.
+- Put knowledge in a skill, not in an agent. Add an agent only where a separate context is the point, such as a review by someone who did not write the change; it preloads the skill of its name with `skills:` and adds little more than its tool limits.
 - Agent files (`agents/*.md`) also start with `name` + `description` frontmatter; the body is the agent's system prompt. The `description` drives auto-delegation, so it states what the agent does, when to use it, AND when not to. Additional frontmatter supported for plugin agents: `model`, `effort`, `maxTurns`, `tools`, `disallowedTools`, `skills`, `memory`, `background`, `isolation: worktree` — but NOT `hooks`, `mcpServers`, or `permissionMode`. Give read-only advisor agents `disallowedTools: Write, Edit, NotebookEdit`. Omit `model` so agents inherit the session model.
 - Supporting files live beside `SKILL.md` and are referenced from it by relative path. Keep `SKILL.md` lean; long reference material belongs in supporting files loaded on demand.
 

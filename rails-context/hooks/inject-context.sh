@@ -4,8 +4,7 @@
 # was bypassed. The logic lives in scripts/inject_context. Silent, never blocks,
 # and only active for the project's Rails apps set up with rails-context
 # (bin/audit_context), from the list hooks/rails-apps.sh keeps.
-root=${CLAUDE_PROJECT_DIR:-}
-[ -n "$root" ] || exit 0
+root=${CLAUDE_PROJECT_DIR:-$PWD}
 input=$(cat)
 . "$(dirname "$0")/rails-apps.sh"
 apps=$(rails_apps "$root" "$input" | while IFS= read -r app; do [ -x "$app/bin/audit_context" ] && printf '%s\n' "$app"; done)
@@ -22,5 +21,5 @@ if [ ! -x "$ruby" ]; then
   ruby=$(cd "$root" && ruby -e 'print RbConfig.ruby' 2>/dev/null) || exit 0
   mkdir -p "$data" 2>/dev/null && printf '%s' "$ruby" > "$cache"
 fi
-printf '%s' "$input" | APP_ROOTS="$apps" "$ruby" --disable-gems "$plugin/scripts/inject_context" 2>/dev/null
+printf '%s' "$input" | CLAUDE_PROJECT_DIR="$root" APP_ROOTS="$apps" "$ruby" --disable-gems "$plugin/scripts/inject_context" 2>/dev/null
 exit 0

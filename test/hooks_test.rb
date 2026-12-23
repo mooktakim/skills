@@ -232,6 +232,43 @@ class HooksTest < Minitest::Test
     assert_includes context, "Contents of #{@dir}/apps/server/app/models/CLAUDE.md:\n\n# models"
   end
 
+  # Codex: apply_patch names the files in its patch, and no CLAUDE_* variable but
+  # the plugin ones is set; the hook runs in the session's directory.
+  def patch_json(*files, session: "s1")
+    patch = "*** Begin Patch\n#{files.map { |file| "*** #{File.exist?(path(file)) ? 'Update' : 'Add'} File: #{file}\n+x\n" }.join}*** End Patch\n"
+    JSON.generate("session_id" => session, "cwd" => @dir, "tool_name" => "apply_patch", "tool_input" => { "command" => patch })
+  end
+
+  CODEX = { "CLAUDE_PROJECT_DIR" => nil }.freeze
+
+  def test_enforce_checks_the_files_of_a_codex_patch
+    design_app
+    append "app/views/x/a.html.erb", %(<p class="bg-red-600">edit</p>\n)
+    write "app/views/x/b.html.erb", %(<p class="bg-red-600">other work</p>\n)
+    edit = hook("rails-design-system", "enforce.sh", "--hook", stdin: patch_json("app/views/x/a.html.erb"), env: CODEX)
+    assert_equal 2, edit.code
+    assert_includes edit.err, "app/views/x/a.html.erb:2:"
+    refute_includes edit.err, "b.html.erb"
+  end
+
+  def test_guard_reads_the_files_of_a_codex_patch
+    rails_app
+    result = hook("rails-generators", "guard.sh", stdin: patch_json("app/models/post.rb", "db/migrate/20261009120000_create_posts.rb"), env: CODEX)
+    decision = JSON.parse(result.out).fetch("hookSpecificOutput")
+    assert_equal "deny", decision["permissionDecision"]
+    assert_includes decision["permissionDecisionReason"], "Do not write a migration file by hand"
+    assert_equal "", hook("rails-generators", "guard.sh", stdin: patch_json("app/models/post.rb", "db/seeds.rb"), env: CODEX).out
+  end
+
+  def test_inject_context_reads_the_files_of_a_codex_patch
+    install "rails-context", "audit_context"
+    write "app/models/AGENTS.md", "# models rules\n"
+    write "app/models/user.rb", "class User; end\n"
+    commit
+    out = hook("rails-context", "inject-context.sh", stdin: patch_json("app/models/user.rb"), env: CODEX).out
+    assert_includes JSON.parse(out).dig("hookSpecificOutput", "additionalContext"), "# models rules"
+  end
+
   def test_enforce_is_silent_outside_design_system_projects
     write "app/views/x/a.html.erb", %(<p class="bg-red-600">x</p>\n)
     commit
@@ -316,7 +353,7 @@ class HooksTest < Minitest::Test
   end
 
   def report(*args)
-    out, err, status = Open3.capture3(ruby_bin, File.join(REPO, "rails-context/scripts/context_report"), *args, chdir: path("app"))
+    out, err, status = Open3.capture3(ruby_bin, File.join(REPO, "rails-context/skills/rails-context/scripts/context_report"), *args, chdir: path("app"))
     Result.new(out, err, status)
   end
 
@@ -494,7 +531,7 @@ class HooksTest < Minitest::Test
                                                     env: { "CLAUDE_PROJECT_DIR" => path("web") })
     assert_includes File.read(path(".git/claude-context-log.jsonl")), %("s":"s2","e":"load","f":"web/app/models/CLAUDE.md")
 
-    out, = Open3.capture3(ruby_bin, File.join(REPO, "rails-context/scripts/context_report"), chdir: path("web/app"))
+    out, = Open3.capture3(ruby_bin, File.join(REPO, "rails-context/skills/rails-context/scripts/context_report"), chdir: path("web/app"))
     assert_includes out, "Context reach in web/ - 2 session(s)"
     assert_match(%r{^app/models/CLAUDE.md\s+1\s+2\s+0\s}, out)
 
@@ -597,7 +634,8 @@ class HooksTest < Minitest::Test
     context = JSON.parse(hook("rails-specialists", "delegation-context.sh").out).dig("hookSpecificOutput", "additionalContext")
     assert_includes context, "rails-specialists:rails-reviewer"
     assert_includes context, "in one message so they run in parallel"
-    refute_includes context, "rails-tester", "test runs belong to rails-minitest now"
+    assert_includes context, "a subagent that follows the skill of that name"
+    %w[rails-tester rails-debugger rails-model].each { |gone| refute_includes context, gone }
   end
 
   def test_minitest_note_only_in_rails_apps_tested_with_minitest
@@ -609,7 +647,7 @@ class HooksTest < Minitest::Test
     write "Gemfile", "gem \"rails\"\n"
     context = JSON.parse(hook("rails-minitest", "session-context.sh").out).dig("hookSpecificOutput", "additionalContext")
     assert_includes context, "load the rails-minitest:rails-minitest skill"
-    assert_includes context, "rails-minitest:minitest-runner"
+    refute_includes context, "minitest-runner"
     assert_includes context, "more than one test file, use toolsmith-check-run when it is on PATH"
     assert_includes context, "Run a single test file directly"
     assert_includes context, "Skip the run when only docs"
@@ -623,8 +661,7 @@ class HooksTest < Minitest::Test
     context = JSON.parse(hook("rails-view-component", "session-context.sh").out).dig("hookSpecificOutput", "additionalContext")
     assert_includes context, "load the rails-view-component:rails-view-component skill"
     assert_includes context, "Turbo Streams or frames"
-    assert_includes context, "rails-view-component:component-builder without being asked"
-    assert_includes context, "needs the user's approval"
+    refute_includes context, "component-builder"
   end
 
   def test_view_component_note_finds_an_app_one_level_down_from_its_gemfile
@@ -641,8 +678,7 @@ class HooksTest < Minitest::Test
     context = JSON.parse(hook("rails-hotwire", "session-context.sh").out).dig("hookSpecificOutput", "additionalContext")
     assert_includes context, "load the rails-hotwire:rails-hotwire skill"
     assert_includes context, "does nothing or misbehaves"
-    assert_includes context, "rails-hotwire:hotwire-builder without being asked"
-    assert_includes context, "needs the user's approval"
+    refute_includes context, "hotwire-builder"
   end
 
   def test_hotwire_note_finds_an_app_one_level_down_from_its_gemfile

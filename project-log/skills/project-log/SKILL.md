@@ -11,7 +11,7 @@ Routine work does not need this skill. Once a project has `docs/LOG.md`, follow 
 
 The log stands on its own: it works with any way a project keeps its knowledge.
 
-`${CLAUDE_SKILL_DIR}` is this skill's directory (resolve it yourself if the variable is not expanded). It holds `templates/LOG.md` (the protocol). The plugin also puts the `project-log` command on PATH (`lint`): a Rust program it builds with cargo the first time it runs. It works from anywhere inside a project, finding the nearest `docs/LOG.md` up to the git root.
+`<skill-dir>` below is the directory that holds this `SKILL.md`. It holds `templates/LOG.md` (the protocol). The plugin also puts the `project-log` command on PATH (`lint`): a Rust program it builds with cargo the first time it runs. It works from anywhere inside a project, finding the nearest `docs/LOG.md` up to the git root.
 
 ## Project rules come first
 
@@ -45,7 +45,7 @@ Every open question needs an answer, or the user's "use your recommendation", be
 
 ### 3. Write
 
-1. Copy `${CLAUDE_SKILL_DIR}/templates/LOG.md` to `docs/LOG.md`. Replace "None yet..." in Project overrides with the approved overrides.
+1. Copy `<skill-dir>/templates/LOG.md` to `docs/LOG.md`. Replace "None yet..." in Project overrides with the approved overrides.
 2. Run `project-log --help` to check the command works. The first run builds it with cargo; if cargo is missing, ask the user to install Rust (https://rustup.rs).
 3. Migrate the history log.
 4. Add this block to the root context file: `AGENTS.md` when `CLAUDE.md` imports it (`@AGENTS.md`), otherwise the file that holds the root context. When the project has neither file, create `AGENTS.md` with the block and `CLAUDE.md` holding the one line `@AGENTS.md`. Adapt the wording to fit, keep the substance:
@@ -99,7 +99,7 @@ Then delete the old file (`git rm`) and the empty folders, and commit the migrat
 
 ## Upgrade the protocol
 
-When `docs/LOG.md` says an older `protocol:` version than `${CLAUDE_SKILL_DIR}/templates/LOG.md`:
+When `docs/LOG.md` says an older `protocol:` version than `<skill-dir>/templates/LOG.md`:
 1. Replace the text between the frontmatter and `## Project overrides` with the template's. Keep the Project overrides section byte for byte.
 2. Keep every setting's value; add new settings from the template with their default values; set `protocol:` to the template's.
 3. A project using the CI action gets its pin moved to the current commit SHA, so its CI checks with the same version Claude uses.

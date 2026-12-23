@@ -25,7 +25,7 @@ cat <<'JSON'
 {
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
-    "additionalContext": "This is the first time in this session you touch a ViewComponent component. If you have not loaded the rails-view-component:rails-view-component skill in this session, load it now and follow it. To build or change a component with its preview, test, and wiring, delegate to rails-view-component:component-builder when subagents are available."
+    "additionalContext": "This is the first time in this session you touch a ViewComponent component. If you have not loaded the rails-view-component:rails-view-component skill in this session, load it now and follow it."
   }
 }
 JSON

@@ -9,7 +9,7 @@ Claude repeats the same shell patterns hundreds of times: a Python heredoc that 
 /plugin install toolsmith@mooktakim
 ```
 
-Start a new session after installing or updating, so the new `bin/` is on PATH.
+Start a new session after installing or updating, so the new `bin/` is on PATH. Codex does not add it: put this plugin's `bin/`, from a clone of the repository, on your PATH, or the hooks stay silent there.
 
 ## Commands
 

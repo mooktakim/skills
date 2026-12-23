@@ -1,5 +1,4 @@
 {
-  "description": "capture: hint Claude to offer recording a rule when a prompt reads like a correction",
   "hooks": {
     "UserPromptSubmit": [
       {

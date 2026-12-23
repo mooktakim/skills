@@ -32,7 +32,8 @@ while IFS= read -r app; do
   [ "$oversized" -gt 0 ] && reasons+=("$label$oversized context file(s) over the size limit")
   [ "$flagged" -ge 5 ] && reasons+=("$label$flagged context file(s) flagged by bin/audit_context")
   [ "$candidates" -gt 0 ] && reasons+=("$label$candidates director(ies) may need a context file")
-  [ -f "$plugin/scripts/audit_context" ] && ! cmp -s "$plugin/scripts/audit_context" "$audit" \
+  shipped="$plugin/skills/rails-context/scripts/audit_context"
+  [ -f "$shipped" ] && ! cmp -s "$shipped" "$audit" \
     && reasons+=("${label}bin/audit_context differs from the installed skill version")
 done <<<"$apps"
 [ ${#reasons[@]} -eq 0 ] && exit 0

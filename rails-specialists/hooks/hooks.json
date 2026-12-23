@@ -1,5 +1,4 @@
 {
-  "description": "rails-specialists: in Rails projects, state when to delegate to the specialist agents",
   "hooks": {
     "SessionStart": [
       {

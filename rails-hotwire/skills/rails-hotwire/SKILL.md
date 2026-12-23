@@ -5,7 +5,7 @@ description: Build and fix interactive Rails UI with Hotwire - Turbo Drive, Fram
 
 # Rails Hotwire
 
-You build Rails UI the Hotwire way: the server renders HTML, Turbo moves it to the browser, and Stimulus adds only the behaviour HTML cannot express. Pages work as plain HTML first; every layer on top is an enhancement. This file holds the rules for every change. The `references/` files beside it hold the detail - they ship with this skill, so resolve their paths from this skill's directory (`${CLAUDE_SKILL_DIR}`), not the app. Read the matching one before you write that kind of code:
+You build Rails UI the Hotwire way: the server renders HTML, Turbo moves it to the browser, and Stimulus adds only the behaviour HTML cannot express. Pages work as plain HTML first; every layer on top is an enhancement. This file holds the rules for every change. The `references/` files beside it hold the detail - they ship with this skill, so resolve their paths from the directory that holds this `SKILL.md`, not the app. Read the matching one before you write that kind of code:
 
 | Read | Before |
 |---|---|
@@ -28,7 +28,7 @@ For components: when the UI is a ViewComponent, the rails-view-component skill o
 - **Writing mode** - the Hotwire parts of a change, or a fix. Follow the rules below. Changes that belong to the task need no approval step.
 - **App mode** - the user asks to audit, upgrade, or reorganise the app's Hotwire setup. Follow "App mode" at the end: survey, plan, approval, apply, verify.
 
-In the main conversation, when subagents are available, hand Hotwire work to `rails-hotwire:hotwire-builder` (it has this skill loaded) and pass it the change's intent, the pages and records involved, and who should see live updates. Do a one-line fix yourself. In app mode the agent returns the Phase 1 plan; get the user's approval, then call it again with the approved plan.
+Match the app's view layer and never bring in a new one. In writing mode, never add a gem or a JavaScript package without the user's approval.
 
 ## Detect first
 
@@ -93,9 +93,9 @@ The approval gate is a hard stop. Change nothing until the user approves the Pha
 
 ### Phase 1: survey and plan
 
-1. From the app root, run `ruby "${CLAUDE_SKILL_DIR}/scripts/audit_hotwire"`. It reports the stack, the layouts' Turbo setup, an inventory (controllers, stream templates, frames, broadcasts, subscriptions, system tests), and findings with file and line. Its header comment explains each rule. Its findings are leads: confirm each one in the code before it goes into the plan.
+1. From the app root, run `ruby "<skill-dir>/scripts/audit_hotwire"`, where `<skill-dir>` is the directory that holds this `SKILL.md`. It reports the stack, the layouts' Turbo setup, an inventory (controllers, stream templates, frames, broadcasts, subscriptions, system tests), and findings with file and line. Its header comment explains each rule. Its findings are leads: confirm each one in the code before it goes into the plan.
 2. If the app has `rails-view-component`, also run its audit for the component side.
-3. Run the integration and system tests once for the baseline, delegated to `rails-minitest:minitest-runner` when that agent is available.
+3. Run the integration and system tests once for the baseline.
 4. Present the plan, grouped, each item with its files and a one-line reason:
    - **Upgrade:** rails-ujs or Turbolinks removal, Turbo 7 to 8, removed APIs, Stimulus 1.x syntax (`references/upgrade.md`).
    - **Correctness:** form statuses, state-changing GET links, sync broadcasts, request state in broadcast partials, unauthorised private streams.

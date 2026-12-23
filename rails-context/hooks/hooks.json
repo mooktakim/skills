@@ -1,5 +1,4 @@
 {
-  "description": "rails-context: weekly maintenance notice, a local log of when context files reach Claude, and directory context for code touched without the Read tool",
   "hooks": {
     "SessionStart": [
       {

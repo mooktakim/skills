@@ -73,7 +73,7 @@ module ScriptTestHelper
   # app is the repo itself, or a directory inside it ("web/").
   def install(plugin, script, app = "")
     FileUtils.mkdir_p(path("#{app}bin"))
-    FileUtils.cp(File.join(REPO, plugin, "scripts", script), path("#{app}bin/#{script}"))
+    FileUtils.cp(File.join(REPO, plugin, "skills", plugin, "scripts", script), path("#{app}bin/#{script}"))
     FileUtils.chmod(0o755, path("#{app}bin/#{script}"))
   end
 

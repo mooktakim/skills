@@ -6,7 +6,7 @@ summary: project-log plugin - the work log, a separate and independent plugin; u
 aliases: [project log, docs/log, LOG.md, history log, work log, legacy log migration]
 created: 2026-10-24
 verified_at: 2026-10-24
-citations: [project-log/src/main.rs, project-log/templates/LOG.md, project-log/SKILL.md]
+citations: [project-log/src/main.rs, project-log/skills/project-log/templates/LOG.md, project-log/skills/project-log/SKILL.md]
 links: [architecture/project-memory.md]
 ---
 
@@ -17,4 +17,4 @@ User decisions:
 - Every project gets the log.
 
 **Why:** next sessions should not re-argue this.
-**How to apply:** log rules change in `project-log/templates/LOG.md`, and a project's own rules go in the overrides of its `docs/LOG.md`.
+**How to apply:** log rules change in `project-log/skills/project-log/templates/LOG.md`, and a project's own rules go in the overrides of its `docs/LOG.md`.

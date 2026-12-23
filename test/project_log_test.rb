@@ -6,7 +6,7 @@ class ProjectLogTest < Minitest::Test
   include ScriptTestHelper
 
   PLUGIN = File.join(REPO, "project-log")
-  TEMPLATE = File.join(PLUGIN, "templates/LOG.md")
+  TEMPLATE = File.join(PLUGIN, "skills/project-log/templates/LOG.md")
 
   # The command is a Rust binary the plugin builds with cargo on first use.
   # The Ruby 2.6 CI container has no cargo, so these tests skip there, unless
