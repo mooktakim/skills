@@ -29,6 +29,21 @@ class ProjectLogTest < Minitest::Test
     run_bash File.join(PLUGIN, "bin/project-log"), *args, cwd: cwd, env: env
   end
 
+  def test_codex_session_supplies_a_runnable_lint_command
+    root = File.join(@dir, "plugins/cache/project log")
+    FileUtils.mkdir_p(root)
+    %w[Cargo.lock Cargo.toml src bin hooks].each { |f| FileUtils.cp_r(File.join(PLUGIN, f), root) }
+    script = File.join(root, "hooks/session-start.sh")
+    assert_empty run_bash(script, env: { "PLUGIN_ROOT" => nil }).out
+    env = { "CODEX_HOME" => @dir, "TMPDIR" => @dir, "PLUGIN_ROOT" => root }
+    command = run_bash(script, env: env).out[/`([^`]+)`/, 1]
+    refute_nil command
+    out, err, status = Open3.capture3(env, bash_bin, "-c", command, chdir: @dir)
+    assert status.success?, err
+    assert_includes out, "Log is clean"
+    refute File.exist?(File.join(root, "target"))
+  end
+
   def test_lint_is_clean_on_a_correct_log
     write "docs/log/2026/10/14/1792015200-billing.md", "# billing\n"
     write "docs/log/2026/10/15/1792022400-cache.md", "# cache\n"

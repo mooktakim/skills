@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "shellwords"
 
 # The toolsmith plugin. Every tool is held to the contract in
 # toolsmith/references/contract.md: a complete manifest, a guide that covers
@@ -534,16 +535,43 @@ class ToolsmithTest < Minitest::Test
   end
 
   # Codex sets PLUGIN_ROOT and leaves the plugin's bin/ off PATH.
-  def test_hooks_say_nothing_in_codex_when_the_commands_are_not_on_path
-    # The Ruby of a container may be outside /usr/bin, and the hooks need one.
-    system = "/usr/bin:/bin:#{File.dirname(RbConfig.ruby)}"
-    env = { "TOOLSMITH_ROOT" => fake_root(mode: "block"), "PLUGIN_ROOT" => PLUGIN, "PATH" => system }
-    event = bash_event("sed -i '' 's/a/b/' x.rb")
-    %w[pre-bash.sh session-start.sh subagent-start.sh].each do |script|
-      result = hook(script, stdin: event, env: env)
-      assert_equal ["", 0], [result.out, result.code], script
-      refute_empty hook(script, stdin: event, env: env.merge("PATH" => "#{File.join(PLUGIN, 'bin')}:#{system}")).out, script
+  def test_codex_hooks_use_installed_paths_without_path_setup
+    root = File.join(@state, "installed tools")
+    File.symlink(PLUGIN, root)
+    env = { "PLUGIN_ROOT" => root, "PATH" => "/usr/bin:/bin:#{File.dirname(RbConfig.ruby)}" }
+    list = hook("session-start.sh", env: env).out
+    sub = JSON.parse(hook("subagent-start.sh", env: env).out).dig("hookSpecificOutput", "additionalContext")
+    manifests.each do |m|
+      path = Shellwords.escape(File.join(root, "bin", m["name"]))
+      assert_includes list, "- #{path}: "
+      assert_includes sub, "- #{path}: "
     end
+    check = Shellwords.escape(File.join(root, "bin/toolsmith-check-run"))
+    run = "bin/rails test | tail"
+    note = hook("pre-bash.sh", stdin: bash_event(run), env: env)
+    assert_includes JSON.parse(note.out).dig("hookSpecificOutput", "additionalContext"), check
+    ["#{check} -- #{run}", %("#{root}/bin/toolsmith-check-run" -- #{run})].each do |cmd|
+      assert_empty hook("pre-bash.sh", stdin: bash_event(cmd), env: env).out
+      refute_empty hook("pre-bash.sh", stdin: bash_event("#{cmd}; #{run}"), env: env).out
+    end
+    event = bash_event("sed -i '' 's/a/b/' x.rb")
+    env["TOOLSMITH_ROOT"] = fake_root(mode: "block")
+    deny = JSON.parse(hook("pre-bash.sh", stdin: event, env: env).out).fetch("hookSpecificOutput")
+    assert_equal "deny", deny["permissionDecision"]
+    assert_includes deny["permissionDecisionReason"], Shellwords.escape(File.join(root, "bin/toolsmith-text-replace"))
+    assert_empty hook("pre-bash.sh", stdin: event, env: env.merge("PLUGIN_ROOT" => @state)).out
+  end
+
+  def test_codex_guide_builds_outside_the_plugin_cache
+    skip "cargo is not installed" unless cargo?
+    root = File.join(@state, "plugins/cache/toolsmith")
+    FileUtils.mkdir_p(root)
+    %w[Cargo.lock Cargo.toml crates bin libexec].each { |f| FileUtils.cp_r(File.join(PLUGIN, f), root) }
+    env = { "CODEX_HOME" => @state, "TMPDIR" => @state, "TOOLSMITH_LOG" => @log }
+    guide = run_bash(File.join(root, "bin/toolsmith-check-run"), "--llm", env: env)
+    assert_equal 0, guide.code, guide.err
+    assert_includes guide.out, "# toolsmith-check-run"
+    refute File.exist?(File.join(root, "target"))
   end
 
   # Its reminders were followed least and a missed match is silent, so
@@ -652,7 +680,7 @@ class ToolsmithTest < Minitest::Test
       File.open(File.join(dir, "#{source}.jsonl"), "w") do |io|
         io.puts JSON.generate(type: "session_meta", payload: { id: source, cwd: "/work/#{source}", source: source })
         io.puts "broken"
-        call = { type: "function_call", name: "exec_command", call_id: "a", arguments: JSON.generate(cmd: "toolsmith-check-run --help") }
+        call = { type: "function_call", name: "exec_command", call_id: "a", arguments: JSON.generate(cmd: "/cache/toolsmith/bin/toolsmith-check-run --help") }
         output = { type: "function_call_output", call_id: "a", output: "Process exited with code 1\nOutput:\n" }
         [call, call.merge(name: "other", call_id: "b"), output].each do |payload|
           io.puts JSON.generate(type: "response_item", timestamp: "2026-10-06T12:00:00Z", payload: payload)

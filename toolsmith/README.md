@@ -9,7 +9,7 @@ Coding agents repeat the same shell patterns hundreds of times: a Python heredoc
 /plugin install toolsmith@mooktakim
 ```
 
-Start a new session after installing or updating, so the new `bin/` is on PATH. Codex does not add it: put this plugin's `bin/`, from a clone of the repository, on your PATH, or the hooks stay silent there.
+Start a new session after installing or updating. In [Codex](../README.md#codex-and-opencode), trust the hooks to receive the installed command paths. Use the full path in place of the command name in examples.
 
 ## Commands
 
@@ -29,14 +29,14 @@ Run any command with `--help` for a summary, or `--llm` for the full guide: when
 
 ## How it works
 
-- **On PATH, no install step.** Claude Code puts a plugin's `bin/` on the Bash tool's PATH. Each file there is a two-line shim that builds its Rust binary (`cargo build --release`, into `target/`) the first time it runs and again whenever the source is newer, then runs it. Plugin `bin/` entries come after your own PATH entries, so a tool can never shadow one of your commands.
-- **Nothing shadows a tool unnoticed.** Every name starts with `toolsmith-`. At session start a hook checks PATH, and a tool whose name another command already has is left out of Claude's list, with a warning.
-- **Claude knows the commands.** The `SessionStart` hook lists each command with its one-line job, and the `SubagentStart` hook gives every subagent the same list (a subagent never sees the session-start note). The `PreToolUse` hook watches Bash commands: when one matches the pattern a tool replaces (from `families.json`), it reminds Claude of the tool, once per session or subagent and tool. In a command that already runs a toolsmith command, it checks the rest: an edit followed by `bin/rails test | tail` in one call still gets the reminder, and the edit's own heredoc never matches. The hook never blocks unless you switch a tool to `"mode": "block"`, and if it cannot run, the command runs as normal. Only `toolsmith-text-replace` blocks now: a plain in-place `sed` that finds no match says nothing. It leaves alone the edits the tool does not fit (`lib/shell_edits.rb`): edits of temporary files, scripts that compute the text or check their own matches, and commands that are only quoted in a file being written.
+- **Build on first use.** Claude Code puts a plugin's `bin/` on the Bash tool's PATH. Each file there is a two-line shim that builds its Rust binary (`cargo build --release`) the first time it runs and again whenever the source is newer, then runs it. Codex uses a private temporary build directory for each installed version.
+- **Nothing shadows a tool unnoticed.** Every name starts with `toolsmith-`. In Claude Code a session hook checks PATH, and a tool whose name another command already has is left out of Claude's list, with a warning.
+- **Command discovery.** The `SessionStart` hook lists each command with its one-line job, and the `SubagentStart` hook gives every subagent the same list (a subagent never sees the session-start note). The `PreToolUse` hook watches Bash commands: when one matches the pattern a tool replaces (from `families.json`), it reminds the agent of the tool, once per session or subagent and tool. In a command that already runs a toolsmith command, it checks the rest: an edit followed by `bin/rails test | tail` in one call still gets the reminder, and the edit's own heredoc never matches. The hook never blocks unless you switch a tool to `"mode": "block"`, and if it cannot run, the command runs as normal. Only `toolsmith-text-replace` blocks now: a plain in-place `sed` that finds no match says nothing. It leaves alone the edits the tool does not fit (`lib/shell_edits.rb`): edits of temporary files, scripts that compute the text or check their own matches, and commands that are only quoted in a file being written.
 - **One contract for every tool.** One job, a `toolsmith-<object>-<verb>` name, a complete `--llm` guide, and examples that the test suite runs against the real binary, checking every file before and after. See [references/contract.md](references/contract.md).
 
 ## Finding new tools and measuring them
 
-For Codex, follow the [marketplace and PATH instructions](../README.md#codex-and-opencode). Run `ruby toolsmith/scripts/analyse scan --codex` from the checkout root to inspect local sessions. Use `--codex` for examples and adoption too. Use `--projects DIR` to override the session directory. Keep Codex snapshots in `toolsmith/metrics/codex-weekly.json`. Counts cover direct shell calls with recorded arguments. Failures require a recorded exit code in the immediate result.
+For Codex, follow the [marketplace instructions](../README.md#codex-and-opencode). Run `ruby toolsmith/scripts/analyse scan --codex` from the checkout root to inspect local sessions. Use `--codex` for examples and adoption too. Use `--projects DIR` to override the session directory. Keep Codex snapshots in `toolsmith/metrics/codex-weekly.json`. Counts cover direct shell calls with recorded arguments. Failures require a recorded exit code in the immediate result.
 
 The `toolsmith` skill has three workflows. Ask in plain words ("scan my Claude history for tool ideas", "build that tool", "are the toolsmith tools helping?") or run `/toolsmith:toolsmith`.
 

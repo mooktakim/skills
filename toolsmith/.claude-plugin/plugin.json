@@ -1,6 +1,6 @@
 {
   "name": "toolsmith",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Find shell patterns in your Claude Code or Codex history, replace them with small single-purpose Rust commands that are tested against their own LLM guide, and measure whether the agent uses them",
   "author": { "name": "Mooktakim Ahmed", "email": "mooktakim@fluxter.co.uk" },
   "homepage": "https://github.com/mooktakim/skills",

@@ -8,6 +8,14 @@ shift
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 crate=$root/crates/${tool#toolsmith-}
 target=${TOOLSMITH_TARGET_DIR:-$root/target}
+# A Codex sandbox can read installed plugins but cannot build inside them.
+# Keep separate, private build directories per installation and version.
+if [ -z "${TOOLSMITH_TARGET_DIR:-}" ] && { [ ! -w "$root" ] || [[ "$root" == "${CODEX_HOME:-$HOME/.codex}"/plugins/cache/* ]]; }; then
+  target="${TMPDIR:-/tmp}/toolsmith-$UID-$(printf '%s' "$root" | cksum | cut -d' ' -f1)"
+  mkdir -m 700 "$target" 2>/dev/null || {
+    [ -d "$target" ] && [ -O "$target" ] && [ ! -L "$target" ] || exit 127
+  }
+fi
 binary=$target/release/$tool
 
 if [ ! -f "$crate/Cargo.toml" ]; then

@@ -25,7 +25,7 @@ cat <<'JSON'
 {
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
-    "additionalContext": "This is the first time in this session you touch Minitest tests. If you have not loaded the rails-minitest:rails-minitest skill in this session, load it now and follow it before writing or changing tests. Run suites with toolsmith-check-run when it is on PATH."
+    "additionalContext": "This is the first time in this session you touch Minitest tests. If you have not loaded the rails-minitest:rails-minitest skill in this session, load it now and follow it before writing or changing tests. Run suites with toolsmith-check-run when Toolsmith supplies a path or the command is on PATH."
   }
 }
 JSON

@@ -23,13 +23,24 @@
 require "json"
 require "fileutils"
 require "time"
+require "shellwords"
 require_relative "../lib/shell_edits"
 
 ROOT = ENV.fetch("TOOLSMITH_ROOT", File.expand_path("..", __dir__))
 SCAN_DUE_DAYS = 7
+CODEX = !ENV["PLUGIN_ROOT"].to_s.empty?
+BIN = File.expand_path("bin", ENV["PLUGIN_ROOT"]) if CODEX
+
+def invocation(name)
+  CODEX ? Shellwords.escape(File.join(BIN, name)) : name
+end
 
 def tools
-  Dir.glob(File.join(ROOT, "crates/*/tool.json")).sort.map { |file| JSON.parse(File.read(file)) }
+  list = Dir.glob(File.join(ROOT, "crates/*/tool.json")).sort.map { |file| JSON.parse(File.read(file)) }
+  return list unless CODEX
+
+  # Never block a command on behalf of a missing shim.
+  list.select { |tool| File.executable?(File.join(BIN, tool["name"])) }
 end
 
 def families
@@ -59,6 +70,8 @@ end
 # Another command with this name on PATH. Shims of any toolsmith copy (this
 # checkout, an installed version, an older version still on PATH) do not count.
 def clash(name)
+  return if CODEX
+
   own = File.expand_path("../bin", __dir__)
   ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).each do |dir|
     next if dir.empty? || (File.directory?(dir) && File.realpath(dir) == File.realpath(own))
@@ -117,9 +130,8 @@ def scan_note
   source = checkout(session_cwd)
   return unless source
 
-  codex = !ENV["PLUGIN_ROOT"].to_s.empty?
-  history = codex ? "Codex" : "Claude Code"
-  file = File.join(source, "metrics", codex ? "codex-weekly.json" : "weekly.json")
+  history = CODEX ? "Codex" : "Claude Code"
+  file = File.join(source, "metrics", CODEX ? "codex-weekly.json" : "weekly.json")
   last = File.exist?(file) ? JSON.parse(File.read(file))["last_scan"] : nil
   days = last ? ((Time.now - Time.parse(last)) / 86_400).floor : nil
   return if days && days < SCAN_DUE_DAYS
@@ -132,11 +144,12 @@ def tool_list(listed)
   return [] if listed.empty?
 
   all_families = families
-  ["toolsmith: these commands are on PATH. Each does one job; run `<command> --llm` once in a session before you first use one."] +
+  location = CODEX ? "use these absolute paths, including in guide examples" : "these commands are on PATH"
+  ["toolsmith: #{location}. Each does one job; run `<command> --llm` once in a session before you first use one."] +
     listed.map do |tool|
       family = all_families[tool["family"]]
       instead = family ? " Use it instead of #{family['title']}." : ""
-      "- #{tool['name']}: #{tool['intent']}#{instead}"
+      "- #{invocation(tool['name'])}: #{tool['intent']}#{instead}"
     end
 end
 
@@ -159,7 +172,13 @@ def subagent
   puts JSON.generate("hookSpecificOutput" => { "hookEventName" => "SubagentStart", "additionalContext" => lines.join("\n") })
 end
 
-TOOL_START = /(?:\A|(?<=[\s;&|(`]))toolsmith-[a-z0-9]+(?:-[a-z0-9]+)*/.freeze
+# Match the exact installed prefix so quoted paths and heredocs are skipped
+# together, without ignoring unrelated commands that mention a tool name.
+prefix = if CODEX
+           path = File.join(BIN, "/")
+           Regexp.union(path, Shellwords.escape(path), "'#{path}", %("#{path}))
+         end
+TOOL_START = /(?:\A|(?<=[\s;&|(`]))(?:#{prefix})?toolsmith-[a-z0-9]+(?:-[a-z0-9]+)*/.freeze
 
 # The command without the toolsmith commands in it and their heredoc bodies, so
 # `toolsmith-text-replace <<'EOF' ... EOF; bin/rails test | tail` is still
@@ -203,7 +222,7 @@ def check
   end
   found.each { |tool| log("event" => "nudge", "tool" => tool["name"], "mode" => tool["mode"], "cwd" => event["cwd"].to_s) }
   message = "toolsmith: " + found.map do |tool|
-    "this command looks like #{all_families[tool['family']]['title']}; `#{tool['name']}` exists for that: #{tool['intent']}"
+    "this command looks like #{all_families[tool['family']]['title']}; `#{invocation(tool['name'])}` exists for that: #{tool['intent']}"
   end.join(" Also, ") + " Run `<command> --llm` for how to use one."
   output = if blocking
              { "permissionDecision" => "deny",

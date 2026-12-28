@@ -691,7 +691,7 @@ class HooksTest < Minitest::Test
     context = JSON.parse(hook("rails-minitest", "session-context.sh").out).dig("hookSpecificOutput", "additionalContext")
     assert_includes context, "load the rails-minitest:rails-minitest skill"
     refute_includes context, "minitest-runner"
-    assert_includes context, "more than one test file, use toolsmith-check-run when it is on PATH"
+    assert_includes context, "more than one test file, use toolsmith-check-run with the path supplied by Toolsmith or its name on PATH"
     assert_includes context, "Run a single test file directly"
     assert_includes context, "Skip the run when only docs"
   end

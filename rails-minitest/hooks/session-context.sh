@@ -20,7 +20,7 @@ cat <<'JSON'
 {
   "hookSpecificOutput": {
     "hookEventName": "SessionStart",
-    "additionalContext": "This Rails app is tested with Minitest and the rails-minitest plugin is installed.\n- Before writing, changing, or reorganising tests, or fixtures and test helpers, and before diagnosing a failing or flaky test, load the rails-minitest:rails-minitest skill and follow it.\n- Run a single test file directly. For a run that covers more than one test file, use toolsmith-check-run when it is on PATH (it prints only the outcome and failures); otherwise give the run to a subagent, with the exact files or path:line, so suite output stays out of this conversation.\n- Skip the run when only docs, comments, or files the app never loads (CI, editor settings) changed since the last green run; config/ changes do count."
+    "additionalContext": "This Rails app is tested with Minitest and the rails-minitest plugin is installed.\n- Before writing, changing, or reorganising tests, or fixtures and test helpers, and before diagnosing a failing or flaky test, load the rails-minitest:rails-minitest skill and follow it.\n- Run a single test file directly. For a run that covers more than one test file, use toolsmith-check-run with the path supplied by Toolsmith or its name on PATH (it prints only the outcome and failures); otherwise give the run to a subagent, with the exact files or path:line, so suite output stays out of this conversation.\n- Skip the run when only docs, comments, or files the app never loads (CI, editor settings) changed since the last green run; config/ changes do count."
   }
 }
 JSON

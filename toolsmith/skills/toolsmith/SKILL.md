@@ -5,7 +5,7 @@ description: Scan the user's Codex or Claude Code history for repeated shell pat
 
 # Toolsmith
 
-Toolsmith turns repeated shell patterns into small commands with one job each. Each command is a Rust crate under `crates/`, reached through a shim in `bin/` that Claude Code adds to PATH. In Codex, use the checkout’s `toolsmith/bin/` directory on PATH for commands and reminders. The shim builds the binary on first use and after every change. The plugin's hooks list the commands at session start and remind the agent of one when a Bash command matches the pattern it replaces. Follow this document exactly. Nothing is built, blocked, or removed until the user approves it.
+Toolsmith turns repeated shell patterns into small commands with one job each. Each command is a Rust crate under `crates/`, reached through a shim in `bin/` that Claude Code adds to PATH. In Codex, use the absolute paths given by the hooks, including in examples. If needed, resolve `../../bin/<command>` from this skill directory. The shim builds the binary on first use and after every change. The plugin's hooks list the commands at session start and remind the agent of one when a Bash command matches the pattern it replaces. Follow this document exactly. Nothing is built, blocked, or removed until the user approves it.
 
 ## Where to work
 
@@ -35,7 +35,7 @@ One tool at a time, after the user chose it.
 6. Run `bin/test`, then `TEST_RUBY=/usr/bin/ruby TEST_BASH=/bin/bash bin/test`, from the checkout root. Fix every failure.
 7. Try the tool on one real task like the examples from step 1 of the scan, and fix anything awkward in the tool or its guide.
 8. Add the tool to the table in `$T/README.md`, bump the minor version in `$T/.claude-plugin/plugin.json`, and commit.
-9. Explain how to use the command from the checkout or update the installed plugin. In Codex, check that the checkout’s `bin/` is on PATH before promising reminders.
+9. Explain how to use the command from the checkout or update the installed plugin. In Codex, check that the updated hook lists the installed command in a new session.
 
 To change an existing tool, follow the same steps from 1, starting from its `tool.json`. Keep its options and output compatible, or update every example and say what changed.
 

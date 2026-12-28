@@ -29,7 +29,7 @@ require_relative "../lib/shell_edits"
 
 ROOT = ENV.fetch("TOOLSMITH_ROOT", File.expand_path("..", __dir__))
 SHELL_WORDS = %w[done fi esac for case in function].freeze
-TOOL_NAME = /(?:\A|[\s;&|(`])(toolsmith-[a-z0-9]+(?:-[a-z0-9]+)*)/.freeze
+TOOL_NAME = /(?:\A|[\s;&|(`]|\/bin\/)(toolsmith-[a-z0-9]+(?:-[a-z0-9]+)*)/.freeze
 
 # interactive: the call is from a session the user drives (entrypoint "cli"),
 # not a headless one (entrypoint "sdk-cli": Bridge and no-mistakes workers,

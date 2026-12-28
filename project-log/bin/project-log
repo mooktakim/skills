@@ -5,6 +5,14 @@
 set -u
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 target=${PROJECT_LOG_TARGET_DIR:-$root/target}
+# A Codex sandbox can read installed plugins but cannot build inside them.
+# Keep separate, private build directories per installation and version.
+if [ -z "${PROJECT_LOG_TARGET_DIR:-}" ] && { [ ! -w "$root" ] || [[ "$root" == "${CODEX_HOME:-$HOME/.codex}"/plugins/cache/* ]]; }; then
+  target="${TMPDIR:-/tmp}/project-log-$UID-$(printf '%s' "$root" | cksum | cut -d' ' -f1)"
+  mkdir -m 700 "$target" 2>/dev/null || {
+    [ -d "$target" ] && [ -O "$target" ] && [ ! -L "$target" ] || exit 127
+  }
+fi
 binary=$target/release/project-log
 
 if [ ! -x "$binary" ] || [ -n "$(find "$root/src" "$root/Cargo.toml" "$root/Cargo.lock" -newer "$binary" 2>/dev/null | head -n 1)" ]; then

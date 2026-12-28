@@ -11,7 +11,7 @@ Routine work does not need this skill. Once a project has `docs/LOG.md`, follow 
 
 The log stands on its own: it works with any way a project keeps its knowledge.
 
-`<skill-dir>` below is the directory that holds this `SKILL.md`. It holds `templates/LOG.md` (the protocol). Use `project-log` on PATH when available. Otherwise, in Codex or another client, substitute `"<skill-dir>/../../bin/project-log"` for each local invocation below. Run it from the target project. The first run builds the Rust command with cargo. For a read-only plugin cache, set `PROJECT_LOG_TARGET_DIR` to a fresh writable temporary directory for this run. It works from anywhere inside a project, finding the nearest `docs/LOG.md` up to the git root.
+`<skill-dir>` below is the directory that holds this `SKILL.md`. It holds `templates/LOG.md` (the protocol). In Codex, use the absolute command path from the session hook or resolve `"<skill-dir>/../../bin/project-log"` for each local invocation below. In Claude Code, use `project-log` on PATH. Run it from the target project. The first run builds the Rust command with cargo. Codex installations automatically use a private temporary build directory. It works from anywhere inside a project, finding the nearest `docs/LOG.md` up to the git root.
 
 ## Project rules come first
 
