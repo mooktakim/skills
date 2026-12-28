@@ -3,13 +3,15 @@
 [![Test](https://github.com/mooktakim/skills/actions/workflows/test.yml/badge.svg)](https://github.com/mooktakim/skills/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A hand-authored collection of skills, agents, and hooks for coding agents, packaged as a [Claude Code](https://code.claude.com) plugin marketplace. Each skill is its own plugin, so you install only the ones you want.
+A hand-authored collection of skills, agents, and hooks for coding agents, packaged in one marketplace for Claude Code and Codex. Install only the plugins you want.
 
 The plugins share one aim: make the agent follow a project's real conventions, every session, without being told twice. They write those conventions into checked-in files, load them at the moment they matter, and back the most important rules with checks that run in hooks and CI.
 
-The conventions go to `AGENTS.md`, so any coding agent can read them. The plugins themselves run in Claude Code, where each one is used daily on real projects and covered by this repository's test suite.
+The conventions go to `AGENTS.md`, so any coding agent can read them. Both clients load the same skill files.
 
 ## Install
+
+### Claude Code
 
 Add the marketplace once:
 
@@ -29,14 +31,22 @@ Run `/plugin` to browse and manage everything interactively, and `/plugin market
 
 The skills use the open [Agent Skills](https://agentskills.io) format, so other coding agents can load them too.
 
-**Codex** reads the same marketplace and runs the same hooks:
+**Codex** reads the shared marketplace. Install plugins individually.
 
 ```
 codex plugin marketplace add mooktakim/skills
 codex plugin add rails-context@mooktakim
 ```
 
-Codex asks you to review and trust each hook before it runs. It does not put a plugin's commands on PATH: to use the `toolsmith-*` and `project-log` commands there, add the `bin/` directories of those plugins, from a clone of this repository, to your PATH.
+For local changes, use `codex plugin marketplace add "$PWD"` from the repository root in place of the first command. Run `codex plugin list` to check installation. Start a new session and select a skill with `$`, for example `$rails-context:rails-context`. Reviewers can run inline when delegation is unavailable.
+
+Codex asks you to review and trust each hook before it runs. It does not put a plugin's commands on PATH: to use the `toolsmith-*` and `project-log` commands there, add the `bin/` directories of those plugins, from a clone of this repository, to your PATH before starting Codex. From the checkout root, run
+
+```sh
+export PATH="$PATH:$PWD/toolsmith/bin:$PWD/project-log/bin"
+```
+
+The Rails hooks handle Codex shell commands and `apply_patch`. The context report cannot see every automatic instruction load in Codex. Toolsmith can scan local Codex sessions with `--codex`.
 
 **OpenCode** loads the skills, but not the hooks or commands. Clone this repository and name it in `~/.config/opencode/opencode.json`:
 
@@ -59,12 +69,12 @@ What works where:
 
 | Plugin | What it does |
 |--------|--------------|
-| [`rails-context`](rails-context/) | Per-directory `AGENTS.md` context files across a Rails app, so Claude inherits each directory's conventions, with a drift audit and hooks that keep them current. |
+| [`rails-context`](rails-context/) | Per-directory `AGENTS.md` context files across a Rails app, so the agent inherits each directory's conventions, with a drift audit and hooks that keep them current. |
 | [`rails-design-system`](rails-design-system/) | Codifies the app's UI into a design system on Tailwind CSS v4 (role tokens, component specs, page patterns), enforced at edit time and in CI, with a design-reviewer agent. |
 | [`rails-hotwire`](rails-hotwire/) | One standard for Turbo Drive, Frames, Streams, broadcasts, morphing, and Stimulus, with an app audit. |
 | [`rails-view-component`](rails-view-component/) | One standard for ViewComponent libraries: writing, composing, testing, and wiring components into Turbo and Stimulus, with a library audit. |
 | [`rails-minitest`](rails-minitest/) | One standard for Minitest suites: every kind of test, fixtures, helpers, speed, coverage, and flaky tests, with a suite audit. |
-| [`rails-generators`](rails-generators/) | Makes Claude use Rails generators and commands instead of hand-writing their files, with a guard against hand-written migrations and edits to generated files. |
+| [`rails-generators`](rails-generators/) | Makes the agent use Rails generators and commands instead of hand-writing their files, with a guard against hand-written migrations and edits to generated files. |
 | [`rails-specialists`](rails-specialists/) | Two read-only reviewers, for code and for security, that check a change before you commit it. |
 
 ### Any project
@@ -72,7 +82,7 @@ What works where:
 | Plugin | What it does |
 |--------|--------------|
 | [`project-log`](project-log/) | An append-only work log in git: one immutable entry per finished unit of work, committed with the work, checked by a fast Rust command. |
-| [`toolsmith`](toolsmith/) | Finds shell patterns Claude repeats in your Claude Code history and replaces them with small, tested, single-purpose Rust commands. |
+| [`toolsmith`](toolsmith/) | Finds shell patterns in your Codex or Claude Code history and replaces them with small, tested, single-purpose Rust commands. |
 
 Each plugin's README covers what it ships, how to use it, and what it needs.
 
@@ -101,7 +111,7 @@ The Rails plugins work alone, and each one knows about the others:
 
 - **`rails-context`** documents how the code is written, directory by directory. **`rails-design-system`** documents how the UI looks.
 - **`rails-hotwire`**, **`rails-view-component`**, and **`rails-minitest`** set the standard for how interactive UI, components, and tests are built. None of them sets visual rules: those come from the design system.
-- **`rails-generators`** keeps Claude on the framework's own commands for every file Rails can generate.
+- **`rails-generators`** keeps the agent on the framework's own commands for every file Rails can generate.
 - **`rails-specialists`** reviews the result. Its `rails-reviewer` runs in parallel with the design system's `design-reviewer` when both apply.
 
 ## Requirements

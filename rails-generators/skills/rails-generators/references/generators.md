@@ -5,7 +5,7 @@ Checked against Rails 8.1.4 with every generator run under `--pretend`. `bin/rai
 ## Run them safely
 
 - **Look first.** `bin/rails generate model Post title:string --pretend` prints every file it would create or change and writes nothing.
-- **Always pass `--skip` (or `--force`) when a file might exist.** When a file exists with different content, the generator asks `Overwrite ...? [Ynaqdhm]`. Claude's commands have no terminal, so the answer defaults to **Y and the file is overwritten**. `--skip` keeps existing files; `--force` is for replacing your own just-generated output only.
+- **Always pass `--skip` (or `--force`) when a file might exist.** When a file exists with different content, the generator asks `Overwrite ...? [Ynaqdhm]`. Without an interactive terminal, the answer can default to **Y and the file is overwritten**. `--skip` keeps existing files; `--force` is for replacing your own just-generated output only.
 - **Read the output, not the exit code.** A class name that is already taken ("The name 'PagesController' is either already used ...") and a duplicate migration name ("Another migration is already named ...") both exit 0 having written nothing. Only an unknown generator exits non-zero.
 - **Undo with `bin/rails destroy <generator> <same args>`.** It removes what the generator made and takes back its route and file edits. Roll a migration back (`db:migrate:down`) before destroying it.
 - **Spring** has not been a default since Rails 7.0. If the app still has `bin/spring`, run `bin/spring stop` after changing generator config or templates.
@@ -13,7 +13,7 @@ Checked against Rails 8.1.4 with every generator run under `--pretend`. `bin/rai
 
 ## The app's own settings come for free
 
-Generators read the app's choices, so their output already matches the app without Claude having to find each choice:
+Generators read the app's choices, so their output already matches the app without the agent having to find each choice:
 
 - `config.generators` in `config/application.rb`: UUID primary keys (`g.orm :active_record, primary_key_type: :uuid`), the test framework and whether it makes fixtures (`g.test_framework :test_unit, fixture: false`), no helpers (`g.helper false`), the template engine, `g.system_tests nil`.
 - Template overrides in `lib/templates/<namespace>/<generator>/<file>.tt` (e.g. `lib/templates/erb/scaffold/index.html.erb.tt`) replace the built-in templates.

@@ -239,7 +239,7 @@ class HooksTest < Minitest::Test
     JSON.generate("session_id" => session, "cwd" => @dir, "tool_name" => "apply_patch", "tool_input" => { "command" => patch })
   end
 
-  CODEX = { "CLAUDE_PROJECT_DIR" => nil }.freeze
+  CODEX = { "CLAUDE_PROJECT_DIR" => nil, "PLUGIN_ROOT" => "codex-plugin" }.freeze
 
   def test_enforce_checks_the_files_of_a_codex_patch
     design_app
@@ -263,9 +263,11 @@ class HooksTest < Minitest::Test
   def test_inject_context_reads_the_files_of_a_codex_patch
     install "rails-context", "audit_context"
     write "app/models/AGENTS.md", "# models rules\n"
+    write "app/models/CLAUDE.md", "@AGENTS.md\nClaude only\n"
     write "app/models/user.rb", "class User; end\n"
     commit
     out = hook("rails-context", "inject-context.sh", stdin: patch_json("app/models/user.rb"), env: CODEX).out
+    refute_includes out, "Claude only"
     assert_includes JSON.parse(out).dig("hookSpecificOutput", "additionalContext"), "# models rules"
   end
 
@@ -277,6 +279,18 @@ class HooksTest < Minitest::Test
   end
 
   # -- the weekly maintenance notices ---------------------------------------
+
+  def test_codex_maintenance_notices_do_not_suppress_each_other
+    design_app
+    install "rails-design-system", "audit_design"
+    install "rails-context", "audit_context"
+    append "bin/audit_context", "# changed\n"
+    env = CODEX.merge("CLAUDE_PLUGIN_DATA" => nil)
+    %w[rails-context rails-design-system].each do |plugin|
+      assert_includes hook(plugin, "maintenance-nudge.sh", env: env).out, "systemMessage", plugin
+      assert_empty hook(plugin, "maintenance-nudge.sh", env: env).out
+    end
+  end
 
   def test_design_nudge_reports_each_reason_once_a_week
     design_app
@@ -653,6 +667,7 @@ class HooksTest < Minitest::Test
     context = JSON.parse(hook("rails-design-system", "reviewer-context.sh").out).dig("hookSpecificOutput", "additionalContext")
     assert_includes context, "rails-design-system:design-reviewer"
     assert_includes context, "in the same message"
+    assert_includes context, "review inline"
   end
 
   def test_specialists_note_only_in_rails_apps_including_one_level_down
@@ -662,6 +677,7 @@ class HooksTest < Minitest::Test
     assert_includes context, "rails-specialists:rails-reviewer"
     assert_includes context, "in one message so they run in parallel"
     assert_includes context, "a subagent that follows the skill of that name"
+    assert_includes context, "review inline"
     %w[rails-tester rails-debugger rails-model].each { |gone| refute_includes context, gone }
   end
 
@@ -729,6 +745,17 @@ class HooksTest < Minitest::Test
     "rails-minitest" => ["Edit", { "file_path" => "web/test/models/user_test.rb" }],
     "rails-generators" => ["Bash", { "command" => "cd web && bin/rails generate migration AddSlugToPosts slug:string" }]
   }.freeze
+
+  def test_codex_patch_triggers_each_matching_skill_once_without_plugin_data
+    rails_config "web/"
+    input = patch_json("web/app/components/card_component.rb", "web/test/models/user_test.rb",
+                       "web/app/javascript/controllers/tabs_controller.js", "web/db/migrate/001_create_users.rb")
+    FIRST_TOUCH.each_key do |plugin|
+      run = -> { hook(plugin, "first-touch.sh", stdin: input, env: CODEX.merge("CLAUDE_PLUGIN_DATA" => nil)).out }
+      assert_includes run.call, "#{plugin}:#{plugin}"
+      assert_empty run.call
+    end
+  end
 
   def test_first_touch_notes_once_per_session_and_never_in_subagents
     FIRST_TOUCH.each do |plugin, (tool, tool_input)|

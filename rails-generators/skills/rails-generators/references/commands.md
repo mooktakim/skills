@@ -1,6 +1,6 @@
 # Commands that replace hand edits
 
-Each section names files Claude must not write directly, and the command that writes them.
+Each section names files the agent must not write directly, and the command that writes them.
 
 ## Credentials
 
@@ -51,7 +51,7 @@ A generator adds the routes it needs. For anything else, edit `config/routes.rb`
 
 ## Checks and one-offs
 
-- `bin/rails runner 'code'` or `bin/rails runner script/x.rb` - run code in the app (prefer it over a console session Claude cannot drive).
+- `bin/rails runner 'code'` or `bin/rails runner script/x.rb` - run code in the app (prefer it over an interactive console session).
 - `bin/rails boot` (7.2+) - boots the app and exits; a quick check after config changes. `bin/rails zeitwerk:check` - every file autoloads under the expected constant.
 - `bin/rails about`, `initializers`, `middleware`, `stats`, `notes` - read the app's setup instead of guessing.
 - `bin/rails restart` (touches `tmp/restart.txt`), `dev:cache` (toggle caching in development), `tmp:clear`, `log:clear`.

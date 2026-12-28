@@ -1,6 +1,6 @@
 {
   "name": "mooktakim",
-  "description": "Hand-authored Claude Code skills by Mooktakim Ahmed, one plugin per skill",
+  "description": "Hand-authored skills for Claude Code and Codex by Mooktakim Ahmed",
   "owner": {
     "name": "Mooktakim Ahmed",
     "email": "mooktakim@fluxter.co.uk"
@@ -44,7 +44,7 @@
     {
       "name": "toolsmith",
       "source": "./toolsmith",
-      "description": "Small single-purpose Rust commands that replace shell patterns Claude repeats, found by scanning your Claude Code history, with usage tracking"
+      "description": "Small single-purpose Rust commands that replace shell patterns found in your Claude Code or Codex history, with usage tracking"
     },
     {
       "name": "project-log",

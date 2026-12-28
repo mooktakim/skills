@@ -11,7 +11,7 @@ Routine work does not need this skill. Once a project has `docs/LOG.md`, follow 
 
 The log stands on its own: it works with any way a project keeps its knowledge.
 
-`<skill-dir>` below is the directory that holds this `SKILL.md`. It holds `templates/LOG.md` (the protocol). The plugin also puts the `project-log` command on PATH (`lint`): a Rust program it builds with cargo the first time it runs. It works from anywhere inside a project, finding the nearest `docs/LOG.md` up to the git root.
+`<skill-dir>` below is the directory that holds this `SKILL.md`. It holds `templates/LOG.md` (the protocol). Use `project-log` on PATH when available. Otherwise, in Codex or another client, substitute `"<skill-dir>/../../bin/project-log"` for each local invocation below. Run it from the target project. The first run builds the Rust command with cargo. For a read-only plugin cache, set `PROJECT_LOG_TARGET_DIR` to a fresh writable temporary directory for this run. It works from anywhere inside a project, finding the nearest `docs/LOG.md` up to the git root.
 
 ## Project rules come first
 
@@ -38,7 +38,7 @@ Show the user, in one message:
 - the files setup creates: `docs/LOG.md` and the block in the root context file (step 3);
 - the migration from the survey: the shape you found, the rule you will apply, a few example moves (source → target), the counts, and every line that will be dropped;
 - the Project overrides the project's existing log rules turn into;
-- whether to add a CI check (step 3). It is opt-in: recommend it when people other than Claude change the code often, since Claude already runs the lint locally; otherwise recommend leaving it out;
+- whether to add a CI check (step 3). It is opt-in: recommend it when contributors often skip local lint checks; otherwise recommend leaving it out;
 - open questions, each with your recommendation.
 
 Every open question needs an answer, or the user's "use your recommendation", before writing.
@@ -102,7 +102,7 @@ Then delete the old file (`git rm`) and the empty folders, and commit the migrat
 When `docs/LOG.md` says an older `protocol:` version than `<skill-dir>/templates/LOG.md`:
 1. Replace the text between the frontmatter and `## Project overrides` with the template's. Keep the Project overrides section byte for byte.
 2. Keep every setting's value; add new settings from the template with their default values; set `protocol:` to the template's.
-3. A project using the CI action gets its pin moved to the current commit SHA, so its CI checks with the same version Claude uses.
+3. A project using the CI action gets its pin moved to the current commit SHA, so its CI checks with the same version the agent uses.
 4. Run `project-log lint`. An override that now conflicts with the protocol is reported to the user, never edited.
 
 Show the diff with the plan of the run; it goes through the same approval gate.

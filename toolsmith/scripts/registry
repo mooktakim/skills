@@ -117,12 +117,14 @@ def scan_note
   source = checkout(session_cwd)
   return unless source
 
-  file = File.join(source, "metrics/weekly.json")
+  codex = !ENV["PLUGIN_ROOT"].to_s.empty?
+  history = codex ? "Codex" : "Claude Code"
+  file = File.join(source, "metrics", codex ? "codex-weekly.json" : "weekly.json")
   last = File.exist?(file) ? JSON.parse(File.read(file))["last_scan"] : nil
   days = last ? ((Time.now - Time.parse(last)) / 86_400).floor : nil
   return if days && days < SCAN_DUE_DAYS
 
-  status = days ? "the last scan of the Claude Code history for new tool ideas was #{days} days ago" : "the Claude Code history has not been scanned for new tool ideas yet"
+  status = days ? "the last scan of the #{history} history for new tool ideas was #{days} days ago" : "the #{history} history has not been scanned for new tool ideas yet"
   "toolsmith: #{status}. Mention once, at a natural break, that the toolsmith skill can run a scan."
 end
 
@@ -205,7 +207,7 @@ def check
   end.join(" Also, ") + " Run `<command> --llm` for how to use one."
   output = if blocking
              { "permissionDecision" => "deny",
-               "permissionDecisionReason" => "#{message} Use it instead of this command, or Claude Code's own Edit or Read tool when that fits better." }
+               "permissionDecisionReason" => "#{message} Use it instead of this command, or your own Edit or Read tool (apply_patch for Codex edits) when that fits better." }
            else
              { "additionalContext" => "#{message} Use it next time unless it does not fit. This reminder shows once per session." }
            end

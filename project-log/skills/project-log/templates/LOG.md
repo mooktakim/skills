@@ -25,7 +25,7 @@ docs/
 
 Folders are created when their first entry is written.
 
-The `project-log` command (`lint`) checks the log from anywhere in the project. The project-log plugin puts it on PATH; without the plugin, install it with `cargo install --locked --git https://github.com/mooktakim/skills project-log`.
+The `project-log` command (`lint`) checks the log from anywhere in the project. Claude Code adds the plugin command to PATH. In Codex, use the plugin’s `bin/project-log` or install the command with `cargo install --locked --git https://github.com/mooktakim/skills project-log`.
 
 ## Entry format
 

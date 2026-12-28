@@ -1,6 +1,6 @@
 # toolsmith
 
-Claude repeats the same shell patterns hundreds of times: a Python heredoc that opens a file, asserts some text is there, replaces it and writes it back; a `date`/`mkdir`/heredoc chain to add a history log entry; a loop of CI checks. This plugin finds those patterns in your Claude Code history and replaces them with small Rust commands that do one job each, have a guide written for an LLM, and are tested against that guide. It then measures whether Claude uses them and whether they help.
+Coding agents repeat the same shell patterns hundreds of times: a Python heredoc that opens a file, asserts some text is there, replaces it and writes it back; a `date`/`mkdir`/heredoc chain to add a history log entry; a loop of CI checks. This plugin finds those patterns in your Claude Code or Codex history and replaces them with small Rust commands that do one job each, have a guide written for an LLM, and are tested against that guide. It then measures whether the agent uses them and whether they help.
 
 ## Install
 
@@ -36,6 +36,8 @@ Run any command with `--help` for a summary, or `--llm` for the full guide: when
 
 ## Finding new tools and measuring them
 
+For Codex, follow the [marketplace and PATH instructions](../README.md#codex-and-opencode). Run `ruby toolsmith/scripts/analyse scan --codex` from the checkout root to inspect local sessions. Use `--codex` for examples and adoption too. Use `--projects DIR` to override the session directory. Keep Codex snapshots in `toolsmith/metrics/codex-weekly.json`. Counts cover direct shell calls with recorded arguments. Failures require a recorded exit code in the immediate result.
+
 The `toolsmith` skill has three workflows. Ask in plain words ("scan my Claude history for tool ideas", "build that tool", "are the toolsmith tools helping?") or run `/toolsmith:toolsmith`.
 
 ```mermaid
@@ -63,8 +65,8 @@ In a checkout of this repository, the session-start note says when a scan is mor
 - Rust (`cargo`) to build the tools on first use. Without it, a command explains how to install Rust.
 - The GitHub CLI (`gh`), signed in, for `toolsmith-ci-wait` and `toolsmith-pr-land`.
 - Ruby (the macOS system Ruby is enough) for the hooks and the analysis.
-- Claude Code CLI or desktop. claude.ai and Cowork do not install plugins that ship a `bin/` directory.
+- Codex CLI or Claude Code CLI or desktop. claude.ai and Cowork do not install plugins that ship a `bin/` directory.
 
 ---
 
-Part of [mooktakim/skills](../README.md), a plugin marketplace for Claude Code. MIT licensed.
+Part of [mooktakim/skills](../README.md), a plugin marketplace for Claude Code and Codex. MIT licensed.

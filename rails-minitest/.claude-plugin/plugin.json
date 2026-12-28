@@ -1,6 +1,6 @@
 {
   "name": "rails-minitest",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Minitest for Rails apps: a skill with the standard for every kind of test, fixtures, shared helpers, state shortcuts, speed, coverage, and flaky tests, and a suite audit",
   "author": { "name": "Mooktakim Ahmed", "email": "mooktakim@fluxter.co.uk" },
   "homepage": "https://github.com/mooktakim/skills",

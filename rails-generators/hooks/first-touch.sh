@@ -15,7 +15,7 @@ case "$input" in *'"agent_id"'*) exit 0 ;; esac
 [ -n "$(rails_app_of "$input" "$(rails_apps "$root" "$input")")" ] || exit 0
 session=$(printf '%s' "$input" | grep -o '"session_id"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
 [ -n "$session" ] || exit 0
-dir="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}}/first-touch"
+dir="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}}/first-touch/rails-generators"
 mkdir -p "$dir" 2>/dev/null || exit 0
 stamp="$dir/$(printf '%s' "$session" | tr -c 'A-Za-z0-9_-' '_')"
 [ -e "$stamp" ] && exit 0

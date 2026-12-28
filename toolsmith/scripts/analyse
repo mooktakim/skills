@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Reads Claude Code transcripts and reports repeated Bash patterns, so the
+# Reads Claude Code or Codex transcripts and reports repeated Bash patterns, so the
 # toolsmith skill can choose the next tool and check that the existing tools
 # are used.
 #
@@ -14,7 +14,8 @@
 #                                                    in interactive sessions alone,
 #                                                    plus the usage log
 #
-# Every command takes --projects DIR (default ~/.claude/projects). --metrics
+# Every command takes --projects DIR (default ~/.claude/projects, or
+# $CODEX_HOME/sessions with --codex). Keep separate metrics per source. --metrics
 # FILE keeps weekly counts, never command text, merged by taking the larger
 # value per week: Claude Code deletes transcripts after cleanupPeriodDays (30
 # by default), so the snapshot is what keeps the trend. Ruby 2.6+, standard
@@ -77,7 +78,60 @@ rescue Errno::ENOENT
   nil
 end
 
-def load_calls(dir)
+# Only count shell calls from structured response items. The same command can
+# also appear in event messages, tool output and user text.
+def codex_calls(dir)
+  calls = {}
+  Dir.glob(File.join(dir, "**", "*.jsonl")).sort.each do |file|
+    meta = {}
+    each_line(file) do |line|
+      next unless line.include?('"session_meta"') || line.include?('"function_call')
+
+      record = parse(line.scrub)
+      next unless record.is_a?(Hash) && record["payload"].is_a?(Hash)
+
+      item = record["payload"]
+      meta = item if record["type"] == "session_meta"
+      next unless record["type"] == "response_item" && item["call_id"]
+
+      session = meta["id"] || file
+      key = [session, item["call_id"]]
+      case item["type"]
+      when "function_call"
+        next unless %w[exec_command shell_command shell].include?(item["name"])
+
+        args = parse(item["arguments"])
+        next unless args.is_a?(Hash)
+
+        command = args["cmd"] || args["command"]
+        command = command.last if command.is_a?(Array) && %w[-c -lc].include?(command[-2])
+        next unless command.is_a?(String)
+
+        begin
+          time = Time.iso8601(record["timestamp"].to_s).utc
+        rescue ArgumentError
+          next
+        end
+
+        interactive = %w[cli vscode].include?(meta["source"])
+        calls[key] ||= Call.new(key, command, time, session, meta["cwd"], false, interactive)
+      when "function_call_output"
+        call = calls[key]
+        next unless call
+
+        header = item["output"].to_s.split(/^Output:/, 2).first.to_s
+        status = header[/^(?:Process exited with code |Exit code: )(-?\d+)/, 1]
+        call.error = !status.to_i.zero?
+      end
+    end
+  end
+  calls.values.sort_by(&:time)
+end
+
+def load_calls(options)
+  dir = options[:projects]
+  return codex_calls(dir) if options[:codex]
+
   calls = {}
   errors = {}
   Dir.glob(File.join(dir, "**", "*.jsonl")).sort.each do |file|
@@ -188,14 +242,16 @@ def leading_words(command)
 end
 
 def scan(options)
-  calls = load_calls(options[:projects])
+  calls = load_calls(options)
   all_families = families
   owners = tools.map { |tool| [tool["family"], tool["name"]] }.to_h
+  label = options[:codex] ? "shell" : "Bash"
+  source = options[:codex] ? "Codex" : "Claude Code"
   if calls.empty?
-    puts "No Bash calls found under #{options[:projects]}."
+    puts "No #{label} calls found under #{options[:projects]}."
     return
   end
-  puts "Claude Code history: #{calls.size} Bash calls in #{calls.map(&:session).uniq.size} sessions, " \
+  puts "#{source} history: #{calls.size} #{label} calls in #{calls.map(&:session).uniq.size} sessions, " \
        "#{calls.map(&:project).uniq.size} projects, #{calls.first.time.strftime('%Y-%m-%d')} to #{calls.last.time.strftime('%Y-%m-%d')}."
   puts
   puts "Families, most calls first (calls that already use a toolsmith command are not counted):"
@@ -221,7 +277,7 @@ def scan(options)
 end
 
 def examples(options)
-  calls = load_calls(options[:projects])
+  calls = load_calls(options)
   if options[:family]
     family = families.find { |f| f["id"] == options[:family] } or abort("analyse: no family #{options[:family]}")
     hits = calls.select { |call| call.tools.empty? && matches?(family, call.command) }
@@ -255,7 +311,7 @@ end
 
 def adoption(options)
   all_families = families
-  weeks = merged_weeks(options[:metrics], weekly(load_calls(options[:projects]), all_families))
+  weeks = merged_weeks(options[:metrics], weekly(load_calls(options), all_families))
   events = usage_log(options[:log])
   tools.each do |tool|
     name = tool["name"]
@@ -287,9 +343,10 @@ def default_log
   File.join(state, "toolsmith/usage.jsonl")
 end
 
-options = { projects: File.join(Dir.home, ".claude/projects"), top: 30, limit: 10, log: default_log }
+options = { top: 30, limit: 10, log: default_log }
 command = ARGV.shift
 OptionParser.new do |o|
+  o.on("--codex") { options[:codex] = true }
   o.on("--projects DIR") { |v| options[:projects] = File.expand_path(v) }
   o.on("--metrics FILE") { |v| options[:metrics] = File.expand_path(v) }
   o.on("--log FILE") { |v| options[:log] = File.expand_path(v) }
@@ -298,6 +355,12 @@ OptionParser.new do |o|
   o.on("--family ID") { |v| options[:family] = v }
   o.on("--match REGEX") { |v| options[:match] = v }
 end.parse!(ARGV)
+
+options[:projects] ||= if options[:codex]
+                         File.join(ENV.fetch("CODEX_HOME", File.join(Dir.home, ".codex")), "sessions")
+                       else
+                         File.join(Dir.home, ".claude/projects")
+                       end
 
 case command
 when "scan" then scan(options)

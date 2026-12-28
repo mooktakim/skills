@@ -397,6 +397,15 @@ class ToolsmithTest < Minitest::Test
     assert_includes result.out, "run `<command> --llm` once in a session"
   end
 
+  def test_codex_scan_reminder_uses_its_own_metrics
+    cwd = source_checkout(Time.now.strftime("%Y-%m-%d"))
+    env = { "PLUGIN_ROOT" => PLUGIN, "PATH" => "#{PLUGIN}/bin:#{ENV['PATH']}" }
+    note = -> { hook("session-start.sh", stdin: JSON.generate("cwd" => cwd), env: env).out }
+    assert_includes note.call, "Codex history has not been scanned"
+    FileUtils.cp(File.join(cwd, "toolsmith/metrics/weekly.json"), File.join(cwd, "toolsmith/metrics/codex-weekly.json"))
+    refute_includes note.call, "scan"
+  end
+
   def test_session_start_says_a_scan_is_due_only_in_a_toolsmith_checkout
     days_ago = ->(n) { (Time.now - n * 86_400).strftime("%Y-%m-%d") }
     stale = source_checkout(days_ago.call(10))
@@ -634,6 +643,32 @@ class ToolsmithTest < Minitest::Test
   def analyse(*args)
     out, err, status = Open3.capture3({ "TOOLSMITH_ROOT" => fake_root }, ruby_bin, File.join(PLUGIN, "scripts/analyse"), *args)
     Result.new(out, err, status)
+  end
+
+  def test_codex_sessions_count_shell_calls_and_exit_codes
+    dir = File.join(@state, "sessions")
+    FileUtils.mkdir_p(dir)
+    %w[cli exec].each do |source|
+      File.open(File.join(dir, "#{source}.jsonl"), "w") do |io|
+        io.puts JSON.generate(type: "session_meta", payload: { id: source, cwd: "/work/#{source}", source: source })
+        io.puts "broken"
+        call = { type: "function_call", name: "exec_command", call_id: "a", arguments: JSON.generate(cmd: "toolsmith-check-run --help") }
+        output = { type: "function_call_output", call_id: "a", output: "Process exited with code 1\nOutput:\n" }
+        [call, call.merge(name: "other", call_id: "b"), output].each do |payload|
+          io.puts JSON.generate(type: "response_item", timestamp: "2026-10-06T12:00:00Z", payload: payload)
+        end
+      end
+    end
+    metrics = File.join(@state, "weekly.json")
+    args = ["--codex", "--projects", dir]
+    result = analyse("scan", *args, "--metrics", metrics)
+    assert_equal 0, result.code, result.err
+    assert_includes result.out, "2 shell calls in 2 sessions, 2 projects"
+    week = JSON.parse(File.read(metrics)).fetch("weeks").fetch("2026-W41")
+    assert_equal 1, week.dig("interactive", "tools", "toolsmith-check-run", "calls")
+    assert_equal 2, week.dig("tools", "toolsmith-check-run", "errors")
+    assert_includes analyse("examples", *args, "--match", "check-run").out, "/work/cli (error)"
+    assert_includes analyse("adoption", *args).out, "2026-W41"
   end
 
   def test_scan_skips_a_transcript_that_vanishes_before_it_is_read

@@ -37,7 +37,7 @@ Projects that kept the older history log (`docs/history/<YYYY-MM-DD>/<timestamp>
 
 ## The `project-log` command
 
-A Rust program (standard library only) that the plugin puts on PATH and builds with cargo the first time it runs, so it needs [Rust](https://rustup.rs) installed. It works from any directory in a project. A teammate without the plugin installs it with:
+The plugin builds this command with cargo the first time it runs, so it needs [Rust](https://rustup.rs). Claude Code adds it to PATH. In Codex, use the plugin’s `bin/project-log` or follow the [PATH instructions](../README.md#codex-and-opencode). It works from any directory in a project. A teammate without the plugin installs it with:
 
 ```
 cargo install --locked --git https://github.com/mooktakim/skills project-log

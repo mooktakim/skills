@@ -63,11 +63,12 @@ def fit(lines, room)
   [lines.first.byteslice(0, [room - CUT.bytesize, 0].max).scrub("") + CUT, 1]
 end
 
-# [the file to name, the text Claude Code would load] for a directory.
+# Prefer shared rules in Codex. Keep the legacy CLAUDE.md fallback for unmigrated apps.
 def context_text(dir)
   claude = File.join(dir, "CLAUDE.md")
   agents = File.join(dir, "AGENTS.md")
   shared = File.file?(agents) ? File.read(agents).strip : nil
+  return [agents, shared] if shared && !ENV["PLUGIN_ROOT"].to_s.empty?
   return [agents, shared] unless File.file?(claude)
 
   text = File.read(claude)

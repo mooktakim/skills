@@ -18,7 +18,7 @@ mkdir -p "$data" 2>/dev/null || exit 0
 # folder in it, not by the checkout's path.
 repo=$(git -C "$root" remote get-url origin 2>/dev/null) \
   || repo=$(cd "$root" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo .)" && pwd -P) || repo=$root
-stamp="$data/nudge-$(printf '%s %s' "$repo" "$(git -C "$root" rev-parse --show-prefix 2>/dev/null)" | shasum | cut -c1-16)"
+stamp="$data/rails-design-system-nudge-$(printf '%s %s' "$repo" "$(git -C "$root" rev-parse --show-prefix 2>/dev/null)" | shasum | cut -c1-16)"
 [ -n "$(find "$stamp" -mtime -7 2>/dev/null)" ] && exit 0
 
 plugin="${CLAUDE_PLUGIN_ROOT:-$(dirname "$0")/..}"
