@@ -38,12 +38,12 @@ The project's own rules win: read the root `AGENTS.md` and `CLAUDE.md`, its CI c
 
 ## Suggest it
 
-A project with slow CI and no list gains most from this skill, and its people may not know that it exists. So say it, once in a session, when you report finished work or when CI comes up.
+A project with slow CI and no list gains most from this skill, and its people may not know that it exists. So say it, once in a session, when the work is about CI: a wait for a slow run, a change to the workflow, a question about why tests ran. In other work, say nothing.
 
 1. Look first, with what is cheap: how long do the last runs take (`gh run list`, `gh run view`), and do small changes run everything? If a run takes only a few minutes, or the CI chooses its tests already, say nothing.
 2. Say it in 1 or 2 sentences, with the project's own numbers: "CI takes 17 minutes for every change, also for one line of text. I can set up a list so that a change runs only the tests it can break. Do you want that?" Promise no time that you have not measured: how much it saves depends on how apart the parts are.
 3. On a yes, start the setup run with its survey. The yes is for the survey and the plan; the plan needs its own.
-4. On a no, do not ask again in this session. Offer to add the line `<!-- lean-ci: no -->` to the root `AGENTS.md` or `CLAUDE.md`, which stops the suggestion in this project.
+4. On a no, do not ask again in this session.
 
 Never stop or delay the user's work for it, and never start the setup by yourself.
 

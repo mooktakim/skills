@@ -13,7 +13,6 @@ Makes CI run only the tests that a change needs, and makes it plain why. Project
 
 - **The `lean-ci` skill** - surveys the project, shows the whole list and its risks, waits for approval, builds it, and proves that it can fail. In a project that has a list, it looks for gaps and for lines that run too much.
 - **`bin/test_areas`**, a script that the skill copies into the project. It reads `.github/test-areas.yml`, and CI and people get the same answer from it.
-- **A `SessionStart` hook** - in a project with CI, 50 test files or more and no list, it asks the agent to suggest the skill once. It is silent after that, and in every other project. `<!-- lean-ci: no -->` in the root `AGENTS.md` or `CLAUDE.md` turns it off for the project.
 - **Templates** - the list, with its rules at the top, and a GitHub Actions workflow with one required check.
 
 ```mermaid
@@ -27,7 +26,7 @@ flowchart LR
 
 ## Usage
 
-The agent suggests it where it can help. Or ask for it in the project: "make CI run only what changed", or `/lean-ci:lean-ci`. Afterwards:
+The agent may suggest it when you work on slow CI. Or ask for it in the project: "make CI run only what changed", or `/lean-ci:lean-ci`. Afterwards:
 
 ```sh
 bin/test_areas               # what this branch runs, with what is not committed yet
