@@ -31,6 +31,8 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      # bin/test_areas needs Ruby. GitHub's own Ubuntu machines have it. On a machine of your own, or in a container, put the step that
+      # sets Ruby up HERE, before the next one: Ruby is often not on the path until that step has run.
       - name: Check the list
         run: bin/test_areas --check
       - name: Choose the tests

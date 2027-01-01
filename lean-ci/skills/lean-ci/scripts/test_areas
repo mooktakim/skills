@@ -113,6 +113,11 @@ class TestAreas
     end
   end
 
+  # The test files, of these files, that are in these folders.
+  def test_files(places, files)
+    files.select { |file| match?(@tests, file) && places.any? { |place| file == place || file.start_with?("#{place.chomp('/')}/") } }
+  end
+
   # What is wrong with the list, for the files that the project has.
   def faults(files)
     lines = ([["no_tests", @no_tests], ["tests", @tests]] + areas.map { |area| [area.name, area.files] })
@@ -187,6 +192,8 @@ class TestAreas
     raise Error, "#{name} has unknown words: #{wrong.join(', ')}" if wrong.any?
   end
 end
+
+return unless $PROGRAM_NAME == __FILE__ # replay loads the class alone
 
 options = {}
 parser = OptionParser.new do |o|

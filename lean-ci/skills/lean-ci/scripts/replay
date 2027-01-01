@@ -1,0 +1,75 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Replays the last changes of a project against its list of test areas: what share of the tests each would have run. Use it on a draft,
+# to see whether the list is worth it and which changes still run too much. It reads only, and is not copied into the project.
+# Run it in the project, or in a scratch copy with the draft: the list and bin/test_areas must be there. Ruby 2.6+, standard library only.
+
+require "json"
+require "optparse"
+
+count = 60
+times = nil
+usage = <<~TEXT
+  Usage: replay [COUNT] [--times FILE]
+
+  Replays the last COUNT changes of this branch (60 when not said) against .github/test-areas.yml.
+      --times FILE  JSON of the seconds of each test file, {"tests/a.test.ts": 1.2}. Without it each test file counts as 1.
+TEXT
+parser = OptionParser.new do |o|
+  o.on("--times FILE") { |file| times = JSON.parse(File.read(file)) }
+  o.on("-h", "--help") { puts usage; exit }
+end
+begin
+  given = parser.parse(ARGV)
+  count = Integer(given.first) if given.any?
+rescue OptionParser::ParseError, ArgumentError, JSON::ParserError, SystemCallError => e
+  abort "#{e.message}\n\n#{usage}"
+end
+abort "Run it where bin/test_areas and .github/test-areas.yml are" unless File.file?("bin/test_areas") && File.file?(".github/test-areas.yml")
+load File.expand_path("bin/test_areas")
+abort "This bin/test_areas is not the one of lean-ci, or is older than this script" unless defined?(TestAreas) && TestAreas.method_defined?(:test_files)
+
+def names(*command)
+  git("-c", "core.quotePath=false", *command).force_encoding("UTF-8").split("\0")
+end
+
+begin
+  list = TestAreas.new(File.read(".github/test-areas.yml", encoding: "UTF-8"))
+rescue TestAreas::Error => e
+  abort ".github/test-areas.yml: #{e.message}"
+end
+files = names("ls-files", "-z", "--cached", "--others", "--exclude-standard")
+unless files.any? { |file| times.nil? || times.key?(file) }
+  abort "No file of the project is in the times: give paths from its root"
+end
+weigh = lambda do |chosen|
+  list.answer(chosen).select { |_command, tests| tests.is_a?(Array) }.transform_values { |places| list.test_files(places, files).sum { |file| times ? times.fetch(file, 0) : 1 } }
+end
+full = weigh.(list.names).reject { |_command, weight| weight.zero? }
+abort "The list runs no test file that it can weigh: see tests: in .github/test-areas.yml" if full.empty?
+
+all = ->(ran) { full.all? { |command, weight| ran.fetch(command, 0) >= weight } }
+shares = []
+wide = Hash.new(0)
+git("log", "--first-parent", "-#{count}", "--format=%h %p|%s").force_encoding("UTF-8").each_line(chomp: true) do |line|
+  commits, subject = line.split("|", 2)
+  commit, parent = commits.split
+  next unless parent # the first commit has nothing before it
+
+  changed = names("diff", "--relative", "--name-only", "--no-renames", "-z", parent, commit, "--")
+  chosen = list.needed(changed)
+  ran = weigh.(chosen)
+  share = full.map { |command, weight| [command, 100.0 * ran.fetch(command, 0) / weight] }.to_h
+  shares << share
+  # Of a change that ran every test, the files that do so by themselves.
+  changed.each { |file| wide[file] += 1 if all.(weigh.(list.needed([file]))) } if all.(ran)
+  # Only a file that is still there is a gap in the list.
+  gaps = list.unlisted(changed).select { |file| File.exist?(file) }
+  puts "#{commit}  #{share.map { |command, part| format('%s %3.0f%%', command, part) }.join('  ')}  #{all.(ran) ? 'every test' : chosen.join(', ')}#{"  NOT LISTED: #{gaps.join(' ')}" if gaps.any?}  | #{subject.to_s[0, 60]}"
+end
+abort "No change to replay" if shares.empty?
+
+puts "\nOn average, of #{shares.size} changes, by #{times ? 'the time of' : 'the number of'} the test files:"
+full.each_key { |command| puts format("  %-12s %3.0f%%   (none in %d of them)", command, shares.sum { |share| share[command] } / shares.size, shares.count { |share| share[command].zero? }) }
+puts "\nFiles that run every test by themselves, in these changes:", wide.sort_by { |file, times_seen| [-times_seen, file] }.first(8).map { |file, times_seen| "  #{times_seen} times  #{file}" } if wide.any?

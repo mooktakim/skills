@@ -13,6 +13,7 @@ Makes CI run only the tests that a change needs, and makes it plain why. Project
 
 - **The `lean-ci` skill** - surveys the project, shows the whole list and its risks, waits for approval, builds it, and proves that it can fail. In a project that has a list, it looks for gaps and for lines that run too much.
 - **`bin/test_areas`**, a script that the skill copies into the project. It reads `.github/test-areas.yml`, and CI and people get the same answer from it.
+- **`replay`**, a script that stays in the plugin. It replays past changes against a draft of the list, so the plan says what it would save before anything is built.
 - **Templates** - the list, with its rules at the top, and a GitHub Actions workflow with one required check.
 
 ```mermaid

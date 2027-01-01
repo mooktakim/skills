@@ -7,7 +7,7 @@ description: Make CI run only the tests that a change needs, from one explicit l
 
 This skill gives a project one list, `.github/test-areas.yml`, that says which files run which tests. A change runs the tests of each area that lists one of its files, and nothing else. A file that no area lists stops the run, with a message that says how to add it. The main branch still runs everything after each merge.
 
-`<skill-dir>` below is the directory that holds this `SKILL.md`. It holds `scripts/test_areas` (copied into the project as `bin/test_areas`), `templates/` (the list and a GitHub Actions workflow) and two references:
+`<skill-dir>` below is the directory that holds this `SKILL.md`. It holds `scripts/test_areas` (copied into the project as `bin/test_areas`), `scripts/replay` (run from here, never copied), `templates/` (the list and a GitHub Actions workflow) and two references:
 
 | Read | Before |
 |---|---|
@@ -53,15 +53,19 @@ Never stop or delay the user's work for it, and never start the setup by yoursel
 
 1. Read the CI config: what starts it, what each job runs, what a merge needs, and how long the last full run took for each job and, where the log says it, each test file.
 2. List the test files by kind (unit, browser, types, lint) and the command of each kind. Check that each command takes files or folders.
-3. Find the parts of the project, and what each test really reads, as `references/the-list.md` says. Names do not prove it.
-4. Find code, packages and test helpers that several parts share. They decide how much a change costs.
+3. Record what each test uses: run the suite once with coverage for each test file, as `references/the-list.md` says ("Record it"). It gives the time of each test file too. Names and folders do not prove what a test stands on. Where the suite cannot be recorded, read the code, and say so in the plan.
+4. Write the draft list in a scratch copy of the project, with `bin/test_areas` beside it, and run `--check` there. Compare it with the record: a file that an area's tests use and the area does not list is a gap, or a choice to name in the plan.
+5. Replay past changes against the draft, in the same copy: `<skill-dir>/scripts/replay 60 --times times.json`. It shows the share of the tests that each change would have run, and the files that still run everything. Improve the draft where a small change runs much.
+6. Look at the machines that run CI: how many jobs run at one time, how long a job waits for a machine, and which step puts Ruby on the path. They decide the form of the workflow.
+7. Find code, packages and test helpers that several parts share. They decide how much a change costs.
 
 ### 2. Plan, then wait
 
 Show the user, in one message:
 
 - **the whole list**, in its final form, not a sketch or a step on the way: each area, its files, what it runs;
-- **3 examples from the last merged changes**: what ran then, and what would run now;
+- **what it saves**: the average of the replay for each kind of test, and 3 real changes with what ran then and what would run now. Call it an estimate: the wait for a machine and the setup of a job do not get shorter. If small changes still run most of the tests, say that the list is not worth it, and what would have to change first;
+- **tests that fail already** on the main branch: they stop every full run, so they come first, in a change of their own;
 - **each test file that moves**, when a folder holds tests of several areas;
 - **what shared code runs**, with a choice when it runs many areas (`references/the-list.md`, "Shared code");
 - **the accepted risks**: which faults a pull request would not see, and that the full run on the main branch finds them;
@@ -75,7 +79,7 @@ Make a commit for each step, so that moved files are easy to review.
 1. Move the tests that must move, with `git mv`. Run them before and after: the same number of tests must run. A test that searches for files by a pattern can find none after a move and still pass.
 2. Copy `<skill-dir>/scripts/test_areas` to `bin/test_areas`. It needs Ruby 2.6 or later and no gems. Write `.github/test-areas.yml` from `<skill-dir>/templates/test-areas.yml`, and keep the rules at its top.
 3. Run `bin/test_areas --check` until it passes. When it names a file, find out what reads the file; do not put it in the nearest area to make the check quiet.
-4. Write the workflow (`references/github.md`). Remove the old filters, and the code that chose tests before.
+4. Write the workflow, in the form that fits the machines (`references/github.md`, "Which form"). Remove the old filters, and the code that chose tests before.
 5. Where the project has a command that runs its checks locally, let it ask `bin/test_areas --json`. Otherwise `bin/test_areas --run` is that command.
 6. Add the block below to the root context file (`AGENTS.md`, or the file that holds the root context), adapted to the project, and correct every document that says how tests are chosen or where they are.
 
@@ -99,7 +103,7 @@ Do not report that it works before each of these is seen:
 
 ### 5. Hand over
 
-Report the times before and after, the accepted risks, the setting to change for the required check, and that open branches which add or move tests must update from the main branch.
+Report the time before, the estimate of the replay and that it is one until small changes have run, the accepted risks, the setting to change for the required check, and that open branches which add or move tests must update from the main branch.
 
 ## Check a list that is there
 

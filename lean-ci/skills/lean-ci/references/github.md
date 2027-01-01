@@ -2,9 +2,37 @@
 
 Read this before you write or change the workflow. `templates/ci.yml` is a whole one: take its `choose` and `gate` jobs, and make a job for each command of the list with the project's own setup.
 
+## Which form
+
+| | Jobs that `choose` starts | Jobs that choose for themselves |
+|---|---|---|
+| How | `choose`, a job for each command, `CI gate` (`templates/ci.yml`) | the project's jobs stay; each asks the list in an early step, and its later steps have the `if` |
+| Best when | machines are free at once, as GitHub's own are | few machines are shared, so each more job waits for one |
+| Required check | `CI gate` alone | each of those jobs: they always run and report |
+
+The second form, in a job that exists already:
+
+```yaml
+      # After the step that sets Ruby up, if the machine has none.
+      - name: Choose the tests
+        id: areas
+        run: |
+          bin/test_areas --check
+          bin/test_areas ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--all' }} --github
+      - name: Run the tests
+        if: ${{ steps.areas.outputs.unit != 'none' }}
+        env:
+          TESTS: ${{ steps.areas.outputs.unit }}
+        run: |
+          read -ra tests <<< "$TESTS"
+          npx vitest run "${tests[@]}"
+```
+
+Put the `if` on the steps and never on the job, and on costly setup steps too. The checkout needs `fetch-depth: 2` or more.
+
 ## The workflow
 
-- **`choose`** checks the list and asks `bin/test_areas`: `--base HEAD^1` on a pull request, where GitHub checks out the merge with the base, and `--all` on a push to the main branch, and for a merge queue (`merge_group`). `fetch-depth: 2` brings that parent. Ruby must be on the runner: GitHub's Ubuntu images have it; elsewhere check first, or add a setup step.
+- **`choose`** checks the list and asks `bin/test_areas`: `--base HEAD^1` on a pull request, where GitHub checks out the merge with the base, and `--all` on a push to the main branch, and for a merge queue (`merge_group`). `fetch-depth: 2` brings that parent. **Ruby must be on the path before this step.** GitHub's own Ubuntu machines have it. On a self-hosted machine or in a container, look at the workflow that is there: if it sets Ruby up in a step, `bin/test_areas` goes after that step, or the first run fails with `ruby: No such file or directory`.
 - **A job for each command**, with the command's name, and `if: needs.choose.outputs.<name> != 'none'`. The script always writes an output: the tests, `true`, or `none`. So a name that is wrong in the workflow is empty, which runs the job. Written as `!= ''` it would skip the job in every run, and nothing would be red.
 - **Give the tests to the shell by the environment** (`env: TESTS:`), never by `${{ }}` inside `run:`. File names come from the change.
 - **`CI gate`** is the last job, with `if: always()`, and it needs every other job. It fails when a job failed, was cancelled, or was skipped with something to run.

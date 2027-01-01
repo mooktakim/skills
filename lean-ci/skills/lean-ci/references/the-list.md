@@ -15,9 +15,30 @@ Read this before you plan or change the areas of `.github/test-areas.yml`.
 
 Patterns are those of a shell: `*` stays in one folder, `**/` goes through folders, `{a,b}` is either, and `src/billing/` or `src/billing/**` is all that is in it. A pattern that starts with `*` needs quotes. The script sees only the files under its own project, so in a monorepo with one list for each project a change outside them is not seen: put the list at the top there.
 
+## Record it
+
+The best source is the suite itself. Run it once and keep, for each test file, the project's files that it executed and how long it took. Do it in a scratch copy, with no change to the project.
+
+- **Ruby:** the standard library's `Coverage`. Call `Coverage.setup(lines: true)` and `Coverage.resume` before the app loads, load the app whole, and take `Coverage.result(stop: false, clear: true)` around each test, for example with a module put before `Minitest::Test#run`. Templates are not in it: in Rails, subscribe to `render_template`, `render_partial` and the others of `action_view`.
+- **Python:** `pytest --cov --cov-context=test`, then read the contexts from the coverage data.
+- **JavaScript:** run the suite one test file at a time with coverage on, or ask the runner what a file is related to (`vitest related`, `jest --findRelatedTests`).
+- **Anything else:** one test file at a time under the language's coverage tool, or a list of the files that the process opens.
+
+Write the seconds of each test file to a JSON map for `scripts/replay`.
+
+A record shows what ran, and not all that a test stands on. It misses:
+
+- files that are read and not executed: fixtures, data, documents, stylesheets, config;
+- what runs while the app starts, and in another process: a browser's JavaScript, a tool that the test starts;
+- what a test would notice by a missing file, or a list of files.
+
+It also shows too much: a sign-in or a shared page frame is in every browser test. Do not list those in each area. Give them an area of their own with the tests that prove them, and write the risk down.
+
+So go on with the search below, and keep the review of the gaps: in a real project it found 10 after a good record.
+
 ## Find what a test stands on
 
-The name and the folder of a test do not prove what it reads. For each area:
+For each area:
 
 1. Follow the imports and requires of its tests, to the end: helpers, setup files, shared modules, and what those load.
 2. Search the tests, and the tools that they start, for paths and globs: fixtures, data, documents, config, generated files. A test may read a document, a changelog or another part's source.

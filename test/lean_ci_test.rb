@@ -183,6 +183,50 @@ class LeanCiTest < Minitest::Test
     refute gate({ "unit" => "success", "typos" => "skipped" }), "a job with no output of its name"
   end
 
+  def replay(*args)
+    out, err, status = Open3.capture3(ruby_bin, File.join(SKILL, "scripts/replay"), *args, chdir: @dir)
+    Result.new(out, err, status)
+  end
+
+  def test_replay_says_what_share_of_the_tests_each_past_change_would_have_run
+    write "src/search/a.ts", "2"
+    commit "search"
+    write "README.md", "2"
+    commit "words"
+    write "times.json", '{"tests/billing/a.test.ts": 3, "tests/search/a.test.ts": 1}'
+
+    result = replay("2", "--times", "times.json")
+    assert_equal 0, result.code, result.err
+    assert_match(/unit  25%  search  \| search$/, result.out)
+    assert_match(/unit   0%    \| words$/, result.out)
+    assert_match(/^  unit +12%   \(none in 1 of them\)$/, result.out)
+    assert_match(/unit  50%  search/, replay("2").out, "with no times each test file counts as 1")
+  end
+
+  def test_replay_names_what_runs_everything_and_what_is_not_listed
+    write "package.json", "2"
+    write "src/new.ts", "1"
+    commit "wide"
+    FileUtils.mkdir_p(path("gone"))
+    write "gone/a.ts", "1"
+    commit "gone"
+    FileUtils.rm_rf(path("gone"))
+    commit "tidy"
+
+    out = replay("3").out
+    assert_match(/every test  NOT LISTED: src\/new\.ts  \| wide$/, out)
+    refute_includes out, "gone/a.ts", "a file that is gone is no gap"
+    assert_match(/by themselves, in these changes:\n  1 times  package\.json\n\z/, out, "and not the file beside it")
+  end
+
+  def test_replay_stops_with_a_reason
+    assert_includes replay("many").err, "Usage: replay"
+    write "times.json", '{"other/a.ts": 1}'
+    assert_includes replay("--times", "times.json").err, "No file of the project is in the times"
+    FileUtils.rm(path("bin/test_areas"))
+    assert_includes replay.err, "Run it where bin/test_areas"
+  end
+
   def workflow
     YAML.safe_load(File.read(File.join(SKILL, "templates/ci.yml")), aliases: true)
   end
