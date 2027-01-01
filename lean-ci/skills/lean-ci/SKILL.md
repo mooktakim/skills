@@ -56,7 +56,7 @@ Never stop or delay the user's work for it, and never start the setup by yoursel
 3. Record what each test uses: run the suite once with coverage for each test file, as `references/the-list.md` says ("Record it"). It gives the time of each test file too. Names and folders do not prove what a test stands on. Where the suite cannot be recorded, read the code, and say so in the plan.
 4. Write the draft list in a scratch copy of the project, with `bin/test_areas` beside it, and run `--check` there. Compare it with the record: a file that an area's tests use and the area does not list is a gap, or a choice to name in the plan.
 5. Replay past changes against the draft, in the same copy: `<skill-dir>/scripts/replay 60 --times times.json`. It shows the share of the tests that each change would have run, and the files that still run everything. Improve the draft where a small change runs much.
-6. Look at the machines that run CI: how many jobs run at one time, how long a job waits for a machine, and which step puts Ruby on the path. They decide the form of the workflow.
+6. Look at the machines that run CI: how many jobs run at one time, how long a job waits for a machine, and which step puts Ruby on the path. They decide the form of the workflow. Where jobs wait for self-hosted machines, suggest GitHub's own for the short ones, such as `choose` and `CI gate` (`references/github.md`, "Short jobs on GitHub's own machines").
 7. Find code, packages and test helpers that several parts share. They decide how much a change costs.
 
 ### 2. Plan, then wait
@@ -112,7 +112,7 @@ Change nothing in this run before the user agrees, unless they asked for the fix
 1. Run `bin/test_areas --check`, and compare `bin/test_areas` with `<skill-dir>/scripts/test_areas`. A list made by another tool keeps its tool: use this skill's rules, not its script.
 2. Look for areas that run too much: `bin/test_areas FILE` for the files of the last merged pull requests. Name each line that made a small change run an unrelated area.
 3. Look for gaps, as in "Prove it", step 4. Look also at runs of the main branch that failed after a green pull request: each one is a line that is missing, or a risk that somebody accepted.
-4. Check the workflow against `references/github.md`.
+4. Check the workflow against `references/github.md`, with how long each job waits for a machine. Where `choose`, `CI gate` or another short job waits for a self-hosted one, suggest GitHub's own machines for it.
 5. Report what is missing and what is too wide, each with its line and its fix.
 
 ## Never do

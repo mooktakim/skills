@@ -18,6 +18,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Keep `choose` and `gate` on GitHub's own machines, also when the long jobs run on your own: they are short, and would wait for a free one.
   choose:
     runs-on: ubuntu-latest
     timeout-minutes: 5

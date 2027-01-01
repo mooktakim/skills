@@ -7,8 +7,18 @@ Read this before you write or change the workflow. `templates/ci.yml` is a whole
 | | Jobs that `choose` starts | Jobs that choose for themselves |
 |---|---|---|
 | How | `choose`, a job for each command, `CI gate` (`templates/ci.yml`) | the project's jobs stay; each asks the list in an early step, and its later steps have the `if` |
-| Best when | machines are free at once, as GitHub's own are | few machines are shared, so each more job waits for one |
+| Best when | machines are free at once, as GitHub's own are, at least for the short jobs (below) | few machines are shared, and GitHub's own cannot be used |
 | Required check | `CI gate` alone | each of those jobs: they always run and report |
+
+### Short jobs on GitHub's own machines
+
+On self-hosted machines, suggest to run the jobs that work for a few seconds, `choose` and `CI gate` above all, on GitHub's own (`runs-on: ubuntu-24.04`), and keep the long ones on the project's. With `choose` and the gate there too, a run queues 3 times: for the choice, for the tests and for the gate. In one project with 4 shared slots, `choose` waited 7 minutes and the gate 4, on average, to work for under a minute each; on GitHub's machine `choose` began after 2 seconds.
+
+- **Measure the wait first**: `created_at` to `started_at` of each job, in `gh api repos/{owner}/{repo}/actions/runs/RUN/jobs`. Without a wait, leave the jobs where they are.
+- **It is the user's decision.** In a private repository it uses the plan's minutes, and each job counts as a whole minute at least. In a public one it is free. Some projects keep all CI on their own machines on purpose.
+- **Check what the job needs there**: Ruby for `bin/test_areas`, the tools of its other steps, and no secret, file or network that only the project's machine has.
+- **Only what is short and needs little setup.** A quick lint that first installs every package is not short.
+- The names of the jobs stay, so the required check stays too. Where a test or a document says which machine runs a job, change it in the same commit.
 
 The second form, in a job that exists already:
 
