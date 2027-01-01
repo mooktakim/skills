@@ -1,0 +1,68 @@
+# Which files run which tests, on a pull request and on a person's own computer. bin/test_areas reads this list.
+# On the main branch every test runs after each merge.
+#
+# A changed file runs the tests of EACH area that lists it. A file that no area lists stops CI.
+# To keep the list right:
+#   - Change it in the same change as a file that you add, move or delete.
+#   - Add a file only to an area whose tests can fail because of it. Never add one "to be safe": the full run on the main branch is for that.
+#   - Name the smallest folder that is true. Never the whole repository, or a whole top folder of many things.
+#   - What only one area needs goes in that area's own folders, so no other area runs.
+#   - A file in no_tests runs nothing, whatever areas list it too. Use it only for what no code and no test reads.
+# bin/test_areas --check checks the list.
+
+# What bin/test_areas compares a branch with
+main: origin/main
+
+# How each kind of test runs. {tests} becomes the folders and files of the areas that the change needs; a command without it takes none.
+commands:
+  unit: npx vitest run {tests}
+  browser: npx playwright test {tests}
+  types: npm run typecheck
+
+# Lines that several areas share, by their name: "- *toolchain"
+shared:
+  toolchain: &toolchain
+    - .nvmrc
+    - package.json
+    - package-lock.json
+
+# What is a test. Each of these must run in exactly one area.
+tests:
+  - '**/*.test.ts'
+  - '**/*.spec.ts'
+
+areas:
+  billing:
+    files:
+      - *toolchain
+      - src/billing/**
+      - tests/billing/**
+      - tests/browser/billing/**
+    run:
+      unit: [ tests/billing ]
+      browser: [ tests/browser/billing ]
+    also: [ types ] # areas that run whenever this one does
+
+  search:
+    files:
+      - *toolchain
+      - src/search/**
+      - tests/search/**
+    run:
+      unit: [ tests/search ]
+    also: [ types ]
+
+  types:
+    files:
+      - *toolchain
+      - tsconfig.json
+    run:
+      types: true
+
+# What no code and no test reads. --check proves this list and its script, so they are here too.
+no_tests:
+  - '**/*.md'
+  - LICENSE
+  - .gitignore
+  - .github/test-areas.yml
+  - bin/test_areas

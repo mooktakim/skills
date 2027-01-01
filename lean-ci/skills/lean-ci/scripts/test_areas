@@ -1,0 +1,272 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Says which tests a change needs, by the explicit list in .github/test-areas.yml,
+# and stops when a changed file is in no area of it. CI and people ask this same
+# script, so both get the same answer. Plain Ruby 2.6+, standard library only.
+# It lives in bin/ of the project and works from any directory.
+# From https://github.com/mooktakim/skills (lean-ci).
+
+require "json"
+require "open3"
+require "optparse"
+require "shellwords"
+require "yaml"
+
+LIST = ".github/test-areas.yml"
+MATCH = File::FNM_PATHNAME | File::FNM_DOTMATCH
+
+USAGE = <<~TEXT
+  Usage: bin/test_areas [FILE...] [--base REF | --all] [--run | --github | --json]
+         bin/test_areas --check
+
+  Says which test areas a change needs, and what they run. With no FILE: what this
+  branch changed since it left the main branch, with what is not committed yet.
+
+      FILE        a path from the project's root: the answer if these files changed
+      --base REF  what changed since this commit
+      --all       every area
+      --run       run the tests too
+      --github    write the answer to $GITHUB_OUTPUT: areas, and one output for each command (its tests, true, or none)
+      --json      print the answer as JSON
+      --check     check the list itself: every file is in it, no line is dead, every test runs in one area
+TEXT
+
+HELP = <<~TEXT
+  To fix it, in this change:
+    1. Open #{LIST} and read the rules at its top.
+    2. Add the file, or the smallest folder that holds it, to each area whose tests can fail because of it, and to no other.
+    3. Use no_tests only when no code and no test reads the file. Search for its name first.
+    4. Run bin/test_areas again, then commit.
+  Do not remove this check, and do not add a pattern that takes more than it must.
+TEXT
+
+def git(*command)
+  out, err, status = Open3.capture3("git", *command)
+  abort "git #{command.join(' ')} failed: #{err}" unless status.success?
+  out
+end
+
+# "a/{b,c}.rb" => a/b.rb, a/c.rb
+def each_name(pattern)
+  return [pattern] unless (names = pattern[/\{([^{}]*)\}/, 1])
+
+  names.split(",", -1).flat_map { |name| each_name(pattern.sub(/\{[^{}]*\}/) { name }) }
+end
+
+class TestAreas
+  Error = Class.new(StandardError)
+  Area = Struct.new(:name, :files, :run, :also)
+
+  attr_reader :areas, :commands, :main
+
+  def initialize(text)
+    list = YAML.safe_load(text, aliases: true)
+    raise Error, "it is not a map with areas: and commands:" unless list.is_a?(Hash)
+
+    known(list, %w[main commands shared tests no_tests areas], "the list")
+    @main = list.fetch("main", "origin/main")
+    @commands = map(list["commands"], "commands").map { |name, line| [name, line.to_s] }.to_h # "true" alone is not text in YAML
+    # Each is the name of an output and of a job in CI too.
+    odd = commands.keys.reject { |name| name.to_s.match?(/\A[A-Za-z_][\w-]*\z/) && name != "areas" }
+    raise Error, "commands needs simple names, and not: #{odd.join(', ')}" if odd.any?
+
+    @no_tests = patterns(list["no_tests"])
+    @tests = patterns(list["tests"])
+    @areas = map(list["areas"], "areas").map { |name, area| area(name, map(area, name)) }
+    raise Error, "it has no areas" if areas.empty?
+
+    wrong = areas.flat_map(&:also) - names
+    raise Error, "also: names areas that are not there: #{wrong.uniq.join(', ')}" if wrong.any?
+  rescue Psych::Exception => e
+    raise Error, "it is not valid YAML (a pattern that starts with * needs quotes): #{e.message}"
+  end
+
+  def names
+    areas.map(&:name)
+  end
+
+  def unlisted(files)
+    files.reject { |file| match?(@no_tests, file) || areas.any? { |area| match?(area.files, file) } }
+  end
+
+  # The areas whose tests a change to these files needs. no_tests wins over every area.
+  def needed(files)
+    files = files.reject { |file| match?(@no_tests, file) }
+    found = areas.select { |area| files.any? { |file| match?(area.files, file) } }.map(&:name)
+    loop do
+      more = areas.select { |area| found.include?(area.name) }.flat_map(&:also) - found
+      break if more.empty?
+
+      found |= more
+    end
+    names & found
+  end
+
+  # command => the tests to give it, or true for a command that takes none
+  def answer(chosen)
+    commands.keys.each_with_object({}) do |command, all|
+      runs = areas.select { |area| chosen.include?(area.name) && area.run.key?(command) }.map { |area| area.run[command] }
+      next if runs.empty?
+
+      all[command] = runs.include?(true) || places(runs.flatten)
+    end
+  end
+
+  # What is wrong with the list, for the files that the project has.
+  def faults(files)
+    lines = ([["no_tests", @no_tests], ["tests", @tests]] + areas.map { |area| [area.name, area.files] })
+    faults = unlisted(files).map { |file| "#{file} is in no area" }
+    lines.each do |name, patterns|
+      patterns.uniq.flat_map { |pattern| each_name(pattern) }.each { |pattern| faults << "#{name}: no file has the name #{pattern}" unless files.any? { |file| match?([pattern], file) } }
+    end
+    areas.each do |area|
+      area.run.each { |command, runs| Array(runs == true ? [] : runs).each { |place| faults << "#{area.name}: #{command} has nothing to run at #{place}" if Dir.glob(place).empty? } }
+    end
+    faults + tests_in_no_place(files)
+  end
+
+  private
+
+  def tests_in_no_place(files)
+    files.select { |file| match?(@tests, file) }.flat_map do |test|
+      in_areas = areas.select { |area| runs?(area, test) }.map(&:name)
+      next ["#{test} is a test that no area runs"] if in_areas.empty?
+      next ["#{test} runs in more than one area: #{in_areas.join(', ')}"] if in_areas.size > 1
+
+      (needed([test]) & in_areas).empty? ? ["#{test} does not run when it changes: #{in_areas.first} does not list it"] : []
+    end
+  end
+
+  def runs?(area, test)
+    area.run.values.any? { |runs| runs != true && places(runs).any? { |place| test == place || test.start_with?("#{place.chomp('/')}/") } }
+  end
+
+  def places(runs)
+    runs.flat_map { |place| Dir.glob(place).sort }.uniq
+  end
+
+  def area(name, area)
+    known(area, %w[files run also], name)
+    run = map(area["run"], "#{name}: run")
+    wrong = run.keys - commands.keys
+    raise Error, "#{name} runs what commands: does not have: #{wrong.join(', ')}" if wrong.any?
+
+    run.each do |command, places|
+      takes = commands[command].include?("{tests}")
+      raise Error, "#{name}: #{command} takes tests ({tests}), so give it a list of them" if takes && !places.is_a?(Array)
+      raise Error, "#{name}: #{command} takes no tests, so say #{command}: true" if !takes && places != true
+    end
+    files = patterns(area["files"])
+    raise Error, "#{name} has no files" if files.empty?
+
+    Area.new(name, files, run, Array(area["also"]))
+  end
+
+  # A folder is "src/billing/" or "src/billing/**": all that is in it.
+  def patterns(list)
+    Array(list).flatten.map do |pattern|
+      raise Error, "#{pattern.inspect} is not a pattern of files" unless pattern.is_a?(String)
+
+      pattern.sub(%r{(\A|/)\*\*\z}) { "#{$1}**/*" }.sub(%r{/\z}, "/**/*")
+    end
+  end
+
+  def match?(patterns, file)
+    patterns.any? { |pattern| each_name(pattern).any? { |name| File.fnmatch?(name, file, MATCH) } }
+  end
+
+  def map(value, name)
+    raise Error, "#{name} must be a map" unless value.nil? || value.is_a?(Hash)
+
+    value || {}
+  end
+
+  def known(map, keys, name)
+    wrong = map.keys - keys
+    raise Error, "#{name} has unknown words: #{wrong.join(', ')}" if wrong.any?
+  end
+end
+
+options = {}
+parser = OptionParser.new do |o|
+  o.on("--base REF") { |ref| options[:base] = ref }
+  %w[all run github json check].each { |name| o.on("--#{name}") { options[name.to_sym] = true } }
+  o.on("-h", "--help") { puts USAGE; exit }
+end
+begin
+  files = parser.parse(ARGV)
+rescue OptionParser::ParseError => e
+  abort "#{e.message}\n\n#{USAGE}"
+end
+abort USAGE if [options[:base], options[:all], options[:check], files.any? || nil].compact.size > 1
+
+Dir.chdir(File.expand_path("..", __dir__))
+abort "There is no #{LIST} here" unless File.file?(LIST)
+begin
+  list = TestAreas.new(File.read(LIST, encoding: "UTF-8"))
+rescue TestAreas::Error => e
+  abort "#{LIST}: #{e.message}"
+end
+
+def names(*command)
+  git("-c", "core.quotePath=false", *command).force_encoding("UTF-8").split("\0")
+end
+
+# --no-renames: a file that moved counts at both its places.
+def changed(base, *args)
+  names("diff", "--relative", "--name-only", "--no-renames", "-z", *args, base, "--")
+end
+
+if options[:check]
+  there = names("ls-files", "-z", "--cached", "--others", "--exclude-standard").uniq.select { |file| File.exist?(file) || File.symlink?(file) }
+  faults = list.faults(there)
+  abort "#{LIST} is not right:\n\n#{faults.map { |fault| "  #{fault}\n" }.join}\n#{HELP}" if faults.any?
+  puts "#{LIST} is right: #{there.size} files, #{list.areas.size} areas."
+  exit
+end
+
+chosen = list.names
+unless options[:all]
+  there = files
+  if files.empty?
+    base = options[:base] || git("merge-base", list.main, "HEAD").strip
+    untracked = options[:base] ? [] : names("ls-files", "--others", "--exclude-standard", "-z")
+    files = changed(base) + untracked
+    there = changed(base, "--diff-filter=d") + untracked
+  end
+  # A file that is gone may have gone with its area.
+  unlisted = list.unlisted(there)
+  if unlisted.any?
+    # The name comes from the change, so it may not end the line: GitHub reads each line as a command.
+    escaped = ->(file) { file.gsub(/[%\r\n:,]/) { |char| format("%%%02X", char.ord) } }
+    unlisted.each { |file| puts "::error file=#{escaped.(file)}::#{escaped.(file)} is in no area of #{LIST}, so nobody knows which tests it needs" } if options[:github]
+    abort "No test ran. These files are in no area of #{LIST}:\n\n#{unlisted.map { |file| "  #{file}\n" }.join}\n#{HELP}"
+  end
+  chosen = list.needed(files)
+end
+
+answer = list.answer(chosen)
+if options[:json]
+  puts JSON.generate("areas" => chosen, "run" => answer)
+  exit
+end
+
+lines = answer.map { |command, tests| [command, list.commands[command].gsub("{tests}") { tests.shelljoin }] }
+puts chosen.any? ? "Test areas: #{chosen.join(', ')}" : "This change needs no test."
+lines.each { |command, line| puts "\n#{command}\n  #{line}" }
+
+if options[:github]
+  spaced = answer.values.grep(Array).flatten.grep(/\s/)
+  abort "These places have a space in their name, which CI cannot pass on: #{spaced.join(', ')}" if spaced.any?
+  File.open(ENV.fetch("GITHUB_OUTPUT"), "a") do |out|
+    out.puts "areas=#{JSON.generate(chosen)}"
+    list.commands.each_key { |command| out.puts "#{command}=#{answer.key?(command) ? Array(answer[command]).join(' ') : 'none'}" }
+  end
+end
+
+if options[:run]
+  $stdout.flush
+  failed = lines.reject { |_command, line| system(line) }.map(&:first)
+  abort "\nFailed: #{failed.join(', ')}" if failed.any?
+end

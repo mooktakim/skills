@@ -79,6 +79,7 @@ What works where:
 |--------|--------------|
 | [`project-log`](project-log/) | An append-only work log in git: one immutable entry per finished unit of work, committed with the work, checked by a fast Rust command. |
 | [`toolsmith`](toolsmith/) | Finds shell patterns in your Codex or Claude Code history and replaces them with small, tested, single-purpose Rust commands. |
+| [`lean-ci`](lean-ci/) | Makes CI run only the tests that a change needs, from one explicit list, and stops when a changed file is not in the list. |
 
 Each plugin's README covers what it ships, how to use it, and what it needs.
 

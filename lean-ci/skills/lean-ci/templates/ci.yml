@@ -1,0 +1,107 @@
+# CI: what a change needs, and no more. `choose` reads .github/test-areas.yml (bin/test_areas), and stops when a changed file is in no area.
+# A push to the main branch runs every area. `CI gate` is the one check that a merge needs.
+name: CI
+
+on:
+  pull_request:
+    # Not `edited`: GitHub reads a required check from the newest run of a commit, so a run that an edit of the text starts
+    # can hide the good one before it. A new base branch starts no run either: push after it.
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  choose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: # one for each command of the list
+      unit: ${{ steps.answer.outputs.unit }}
+      browser: ${{ steps.answer.outputs.browser }}
+      types: ${{ steps.answer.outputs.types }}
+    steps:
+      # Of a pull request GitHub gives the merge with its base, whose first parent is that base.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check the list
+        run: bin/test_areas --check
+      - name: Choose the tests
+        id: answer
+        run: bin/test_areas ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--all' }} --github
+
+  # One job for each command, with the command's name. The `if` leaves it out when no area needs it; a wrong name there runs it, never skips it.
+  unit:
+    needs: choose
+    if: ${{ needs.choose.outputs.unit != 'none' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The project's own setup goes here.
+      - name: Run the tests
+        env:
+          TESTS: ${{ needs.choose.outputs.unit }}
+        run: |
+          read -ra tests <<< "$TESTS"
+          npx vitest run "${tests[@]}"
+
+  browser:
+    needs: choose
+    if: ${{ needs.choose.outputs.browser != 'none' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The project's own setup goes here.
+      - name: Run the tests
+        env:
+          TESTS: ${{ needs.choose.outputs.browser }}
+        run: |
+          read -ra tests <<< "$TESTS"
+          npx playwright test "${tests[@]}"
+
+  types:
+    needs: choose
+    if: ${{ needs.choose.outputs.types != 'none' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The project's own setup goes here.
+      - run: npm run typecheck
+
+  gate:
+    name: CI gate
+    needs: [choose, unit, browser, types] # every other job, or a red one would not stop a merge
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A job may be skipped only when `choose` passed and gave it nothing to run.
+      - name: Every job passed, or had nothing to run
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r '
+            .choose as $choose
+            | to_entries[]
+            | select(.value.result != "success")
+            | select((.value.result == "skipped" and $choose.result == "success" and $choose.outputs[.key] == "none") | not)
+            | "\(.key): \(.value.result)"
+          ' <<< "$NEEDS" > bad.txt
+          cat bad.txt
+          test ! -s bad.txt
