@@ -1,6 +1,6 @@
 ---
 name: lean-ci
-description: Make CI run only the tests that a change needs, from one explicit list of files and test areas that CI and the local command both read, and stop when a changed file is not in the list. Use when CI is slow or runs too many tests for a small change, when nobody can say why a test ran or did not, when asked for path filters, test selection or test areas, or to check or extend an existing .github/test-areas.yml. Any language.
+description: Make CI run only the tests that a change needs, from one explicit list of files and test areas that CI and the local command both read, and stop when a changed file is not in the list. Use when CI is slow or runs too many tests for a small change, when nobody can say why a test ran or did not, when asked for path filters, test selection or test areas, to suggest it in a project whose CI has no such list, or to check an existing .github/test-areas.yml. Any language.
 ---
 
 # Lean CI
@@ -26,7 +26,8 @@ This skill gives a project one list, `.github/test-areas.yml`, that says which f
 
 ## Which run is this
 
-- **No `.github/test-areas.yml`**: a setup run, below.
+- **No `.github/test-areas.yml`, and the user asked for it**: a setup run, below.
+- **No `.github/test-areas.yml`, and nobody asked**: suggest it, below, and go on with the user's work.
 - **There is one**: a check run ("Check a list that is there").
 - **The project has a build tool that knows what depends on what** (Bazel, Nx, Turborepo, Pants): say so, and recommend its own "affected" command. A list beside it says the same thing twice.
 - **The whole suite takes a minute or two**: say that the list costs more than it saves, and stop unless the user still wants it.
@@ -34,6 +35,17 @@ This skill gives a project one list, `.github/test-areas.yml`, that says which f
 A setup run has one approval gate: show the plan and wait. Only a reply to the plan is approval ("yes", "go", or edits to it). Change nothing before it.
 
 The project's own rules win: read the root `AGENTS.md` and `CLAUDE.md`, its CI config and its docs on tests first.
+
+## Suggest it
+
+A project with slow CI and no list gains most from this skill, and its people may not know that it exists. So say it, once in a session, when you report finished work or when CI comes up.
+
+1. Look first, with what is cheap: how long do the last runs take (`gh run list`, `gh run view`), and do small changes run everything? If a run takes only a few minutes, or the CI chooses its tests already, say nothing.
+2. Say it in 1 or 2 sentences, with the project's own numbers: "CI takes 17 minutes for every change, also for one line of text. I can set up a list so that a change runs only the tests it can break. Do you want that?" Promise no time that you have not measured: how much it saves depends on how apart the parts are.
+3. On a yes, start the setup run with its survey. The yes is for the survey and the plan; the plan needs its own.
+4. On a no, do not ask again in this session. Offer to add the line `<!-- lean-ci: no -->` to the root `AGENTS.md` or `CLAUDE.md`, which stops the suggestion in this project.
+
+Never stop or delay the user's work for it, and never start the setup by yourself.
 
 ## Set up
 

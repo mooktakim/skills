@@ -1,7 +1,7 @@
 {
   "name": "lean-ci",
-  "version": "0.1.0",
-  "description": "CI that runs only the tests a change needs, from one explicit list of files and test areas: a script that CI and people both ask, a stop for files that nobody listed, a check of the list, a GitHub Actions workflow with one required gate, and a skill that sets it up or reviews it in any language",
+  "version": "0.2.0",
+  "description": "CI that runs only the tests a change needs, from one explicit list of files and test areas: a script that CI and people both ask, a stop for files that nobody listed, a check of the list, a GitHub Actions workflow with one required gate, and a skill that sets it up or reviews it in any language, suggested in projects that have slow CI and no list",
   "author": { "name": "Mooktakim Ahmed", "email": "mooktakim@fluxter.co.uk" },
   "homepage": "https://github.com/mooktakim/skills",
   "repository": "https://github.com/mooktakim/skills",

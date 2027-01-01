@@ -183,6 +183,47 @@ class LeanCiTest < Minitest::Test
     refute gate({ "unit" => "success", "typos" => "skipped" }), "a job with no output of its name"
   end
 
+  def suggestion(source: "startup", cwd: @dir, env: { "CLAUDE_PROJECT_DIR" => nil })
+    result = run_bash(File.join(REPO, "lean-ci/hooks/session-start.sh"), stdin: JSON.generate("source" => source), cwd: cwd, env: env)
+    assert_equal 0, result.code, result.err
+    result.out.empty? ? nil : JSON.parse(result.out).dig("hookSpecificOutput", "additionalContext")
+  end
+
+  # A project with CI and many tests, and no list.
+  def without_a_list
+    FileUtils.rm(path(".github/test-areas.yml"))
+    write ".github/workflows/ci.yml", "on: push"
+    50.times { |n| write "tests/many/#{n}.test.ts", "1" }
+    commit
+  end
+
+  def test_the_hook_suggests_it_where_ci_and_many_tests_have_no_list
+    without_a_list
+    assert_includes suggestion, "52 test files"
+    assert_includes suggestion(cwd: path("src"), env: { "CLAUDE_PROJECT_DIR" => path("src") }), "lean-ci:lean-ci"
+    assert_nil suggestion(source: "compact"), "the session has heard it"
+    assert_nil suggestion(source: "resume")
+  end
+
+  def test_the_hook_is_silent_where_it_would_not_help
+    without_a_list
+    { ".github/test-areas.yml" => LIST, "turbo.json" => "{}", "AGENTS.md" => "<!-- lean-ci: no -->" }.each do |file, text|
+      write file, text
+      assert_nil suggestion, file
+      FileUtils.rm(path(file))
+    end
+    refute_nil suggestion
+    git "rm", "-q", "tests/many/0.test.ts", "tests/many/1.test.ts", "tests/many/2.test.ts"
+    assert_nil suggestion, "few tests"
+  end
+
+  def test_the_hook_is_silent_with_no_ci_and_outside_git
+    without_a_list
+    git "rm", "-q", "--cached", ".github/workflows/ci.yml"
+    assert_nil suggestion
+    Dir.mktmpdir { |dir| assert_nil suggestion(cwd: dir) }
+  end
+
   def workflow
     YAML.safe_load(File.read(File.join(SKILL, "templates/ci.yml")), aliases: true)
   end
