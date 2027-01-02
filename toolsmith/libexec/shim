@@ -8,21 +8,29 @@ shift
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 crate=$root/crates/${tool#toolsmith-}
 target=${TOOLSMITH_TARGET_DIR:-$root/target}
-# A Codex sandbox can read installed plugins but cannot build inside them.
-# Keep separate, private build directories per installation and version.
-if [ -z "${TOOLSMITH_TARGET_DIR:-}" ] && { [ ! -w "$root" ] || [[ "$root" == "${CODEX_HOME:-$HOME/.codex}"/plugins/cache/* ]]; }; then
-  target="${TMPDIR:-/tmp}/toolsmith-$UID-$(printf '%s' "$root" | cksum | cut -d' ' -f1)"
-  mkdir -m 700 "$target" 2>/dev/null || {
-    [ -d "$target" ] && [ -O "$target" ] && [ ! -L "$target" ] || exit 127
-  }
-fi
 binary=$target/release/$tool
 
 if [ ! -f "$crate/Cargo.toml" ]; then
   echo "toolsmith: there is no tool named $tool" >&2
   exit 127
 fi
-if [ ! -x "$binary" ] || [ -n "$(find "$crate" "$root/crates/common" "$root/Cargo.toml" "$root/Cargo.lock" -newer "$binary" 2>/dev/null | head -n 1)" ]; then
+stale() {
+  [ ! -x "$binary" ] || [ -n "$(find "$crate" "$root/crates/common" "$root/Cargo.toml" "$root/Cargo.lock" -newer "$binary" 2>/dev/null | head -n 1)" ]
+}
+# A Codex sandbox can read installed plugins and linked checkouts but cannot
+# build inside them. Run a current binary where it is; to build one, keep
+# separate, private build directories per installation and version.
+if [ -z "${TOOLSMITH_TARGET_DIR:-}" ] && { [ ! -w "$root" ] || [[ "$root" == "${CODEX_HOME:-$HOME/.codex}"/plugins/cache/* ]]; } && stale; then
+  target="${TMPDIR:-/tmp}/toolsmith-$UID-$(printf '%s' "$root" | cksum | cut -d' ' -f1)"
+  mkdir -m 700 "$target" 2>/dev/null || {
+    [ -d "$target" ] && [ -O "$target" ] && [ ! -L "$target" ] || {
+      echo "toolsmith: $tool must be built, but this sandbox cannot write to $root or $target. Run $tool once outside the sandbox, then run the command again." >&2
+      exit 127
+    }
+  }
+  binary=$target/release/$tool
+fi
+if stale; then
   if ! command -v cargo >/dev/null 2>&1; then
     echo "toolsmith: $tool must be built, but cargo is not installed. Install Rust (https://rustup.rs), then run the command again." >&2
     exit 127

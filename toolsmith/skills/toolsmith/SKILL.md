@@ -5,7 +5,7 @@ description: Scan the user's Codex or Claude Code history for repeated shell pat
 
 # Toolsmith
 
-Toolsmith turns repeated shell patterns into small commands with one job each. Each command is a Rust crate under `crates/`, reached through a shim in `bin/` that Claude Code adds to PATH. In Codex, use the absolute paths given by the hooks, including in examples. If needed, resolve `../../bin/<command>` from this skill directory. The shim builds the binary on first use and after every change. The plugin's hooks list the commands at session start and remind the agent of one when a Bash command matches the pattern it replaces. Follow this document exactly. Nothing is built, blocked, or removed until the user approves it.
+Toolsmith turns repeated shell patterns into small commands with one job each. Each command is a Rust crate under `crates/`, reached through a shim in `bin/` that Claude Code adds to PATH. In Codex, use the names or absolute paths given by the hooks, including in examples. If needed, resolve `../../bin/<command>` from this skill directory. The shim builds the binary on first use and after every change. The plugin's hooks list the commands at session start and remind the agent of one when a Bash command matches the pattern it replaces. Follow this document exactly. Nothing is built, blocked, or removed until the user approves it.
 
 ## Where to work
 

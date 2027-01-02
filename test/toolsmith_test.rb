@@ -18,7 +18,7 @@ class ToolsmithTest < Minitest::Test
   NAME = /\Atoolsmith-[a-z]+(-[a-z]+)*\z/.freeze
   REQUIRED = %w[name intent usage use_when not_for input options output exit_codes examples family mode added].freeze
   SECTIONS = ["Use it when", "Do not use it for", "Input", "Options", "Output", "Exit codes", "Examples"].freeze
-  SHIM_LINE = %(exec "$(dirname "${BASH_SOURCE[0]}")/../libexec/shim" %s "$@"\n)
+  SHIM_LINE = %(exec "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../libexec/shim" %s "$@"\n)
   EXAMPLE_KEYS = %w[title situation setup fake_commands git files cwd args stdin exit stdout stdout_regex stdout_sample
                     stderr stderr_regex stderr_sample files_after staged].freeze
 
@@ -562,6 +562,34 @@ class ToolsmithTest < Minitest::Test
     assert_empty hook("pre-bash.sh", stdin: event, env: env.merge("PLUGIN_ROOT" => @state)).out
   end
 
+  def test_codex_hooks_use_the_plain_name_of_a_linked_command
+    linked = File.join(@state, "local-bin")
+    FileUtils.mkdir_p(linked)
+    env = { "PLUGIN_ROOT" => PLUGIN, "PATH" => "#{linked}:/usr/bin:/bin:#{File.dirname(RbConfig.ruby)}" }
+    File.symlink(File.join(PLUGIN, "bin/toolsmith-check-run"), File.join(linked, "toolsmith-check-run"))
+    File.write(File.join(linked, "toolsmith-file-lines"), "#!/bin/sh\n")
+    File.chmod(0o755, File.join(linked, "toolsmith-file-lines"))
+    list = hook("session-start.sh", env: env).out
+    assert_includes list, "- toolsmith-check-run: "
+    assert_includes list, "- #{Shellwords.escape(File.join(PLUGIN, 'bin/toolsmith-file-lines'))}: ", "another command has the plain name"
+    assert_includes list, "exactly as written here"
+    note = hook("pre-bash.sh", stdin: bash_event("bin/rails test | tail"), env: env).out
+    assert_includes note, "`toolsmith-check-run` exists for that"
+    FileUtils.rm_rf(linked)
+    FileUtils.mkdir_p(linked)
+    manifests.each { |m| File.symlink(File.join(PLUGIN, "bin", m["name"]), File.join(linked, m["name"])) }
+    assert_includes hook("session-start.sh", env: env).out, "these commands are on PATH"
+  end
+
+  def test_a_linked_command_runs
+    need_cargo
+    link = File.join(@state, "toolsmith-check-run")
+    File.symlink(File.join(PLUGIN, "bin/toolsmith-check-run"), link)
+    result = run_bash(link, "--help", env: { "TOOLSMITH_LOG" => @log })
+    assert_equal 0, result.code, result.err
+    assert_includes result.out, "toolsmith-check-run"
+  end
+
   def test_codex_guide_builds_outside_the_plugin_cache
     skip "cargo is not installed" unless cargo?
     root = File.join(@state, "plugins/cache/toolsmith")
@@ -572,6 +600,27 @@ class ToolsmithTest < Minitest::Test
     assert_equal 0, guide.code, guide.err
     assert_includes guide.out, "# toolsmith-check-run"
     refute File.exist?(File.join(root, "target"))
+  end
+
+  def test_a_read_only_installation_runs_its_current_binary_and_explains_when_it_cannot_build
+    skip "root can write anywhere" if Process.uid.zero?
+    root = File.join(@state, "read-only")
+    binary = File.join(root, "target/release/toolsmith-check-run")
+    FileUtils.mkdir_p(File.dirname(binary))
+    %w[Cargo.lock Cargo.toml crates bin libexec].each { |f| FileUtils.cp_r(File.join(PLUGIN, f), root) }
+    File.write(binary, "#!/bin/sh\necho built before\n")
+    File.chmod(0o755, binary)
+    temp = File.join(@state, "no-write")
+    Dir.mkdir(temp)
+    File.chmod(0o555, root, temp)
+    shim = File.join(root, "bin/toolsmith-check-run")
+    assert_equal "built before\n", run_bash(shim, env: { "TMPDIR" => temp }).out
+    File.utime(Time.at(0), Time.at(0), binary)
+    stale = run_bash(shim, env: { "TMPDIR" => temp })
+    assert_equal 127, stale.code
+    assert_includes stale.err, "this sandbox cannot write"
+  ensure
+    File.chmod(0o755, *[root, temp].compact.select { |dir| File.directory?(dir) })
   end
 
   # Its reminders were followed least and a missed match is silent, so

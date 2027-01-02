@@ -12,7 +12,7 @@ Every toolsmith tool meets every rule below. Rules marked **(test)** are enforce
 
 - `toolsmith-<object>-<verb>`, or `toolsmith-<verb>` when there is no natural object: lowercase words joined by single hyphens. **(test)** Related tools share the object, so they sort together (`toolsmith-history-add`, `toolsmith-history-recent`).
 - The crate directory is the name without `toolsmith-`, and `bin/` holds one shim per tool with exactly the standard two lines. **(test)**
-- No other command has the name: `type -a <name>` and `brew info --formula <name>` find nothing when the tool is created. In Claude Code the SessionStart hook checks PATH and leaves a shadowed tool out of the list. In Codex it supplies absolute paths to the installed shims.
+- No other command has the name: `type -a <name>` and `brew info --formula <name>` find nothing when the tool is created. In Claude Code the SessionStart hook checks PATH and leaves a shadowed tool out of the list. In Codex it supplies absolute paths to the installed shims, or the plain name of a tool whose shim is on PATH.
 
 ## No interference
 

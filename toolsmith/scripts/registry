@@ -31,8 +31,21 @@ SCAN_DUE_DAYS = 7
 CODEX = !ENV["PLUGIN_ROOT"].to_s.empty?
 BIN = File.expand_path("bin", ENV["PLUGIN_ROOT"]) if CODEX
 
+# Codex leaves the plugin's bin/ off PATH, so there a tool goes by its absolute
+# path unless the user linked it into a directory on PATH.
 def invocation(name)
-  CODEX ? Shellwords.escape(File.join(BIN, name)) : name
+  CODEX && !on_path?(name) ? Shellwords.escape(File.join(BIN, name)) : name
+end
+
+def shim?(file, name)
+  File.read(file, 400).to_s.include?(%(libexec/shim" #{name} ))
+end
+
+# Whether the bare name runs a toolsmith shim, and not another command.
+def on_path?(name)
+  found = ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).reject(&:empty?)
+             .map { |dir| File.join(dir, name) }.find { |file| File.file?(file) && File.executable?(file) }
+  !found.nil? && shim?(found, name)
 end
 
 def tools
@@ -78,7 +91,7 @@ def clash(name)
 
     candidate = File.join(dir, name)
     next unless File.file?(candidate) && File.executable?(candidate)
-    next if File.read(candidate, 400).to_s.include?(%(libexec/shim" #{name} ))
+    next if shim?(candidate, name)
 
     return candidate
   end
@@ -144,7 +157,8 @@ def tool_list(listed)
   return [] if listed.empty?
 
   all_families = families
-  location = CODEX ? "use these absolute paths, including in guide examples" : "these commands are on PATH"
+  bare = listed.all? { |tool| invocation(tool["name"]) == tool["name"] }
+  location = bare ? "these commands are on PATH" : "use these commands exactly as written here, including in guide examples"
   ["toolsmith: #{location}. Each does one job; run `<command> --llm` once in a session before you first use one."] +
     listed.map do |tool|
       family = all_families[tool["family"]]

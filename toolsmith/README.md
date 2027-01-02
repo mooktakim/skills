@@ -11,6 +11,14 @@ Coding agents repeat the same shell patterns hundreds of times: a Python heredoc
 
 Start a new session after installing or updating. In [Codex](../README.md#codex-and-opencode), trust the hooks to receive the installed command paths. Use the full path in place of the command name in examples.
 
+To use the plain names in every shell and agent, link the commands from a checkout of this repository into a directory on your PATH:
+
+```
+ln -s "$PWD"/toolsmith/bin/toolsmith-* ~/.local/bin/
+```
+
+Run it from the repository root. The links run the checkout's current source, so they need no update step; run it again only for a new command. In Claude Code they win over the plugin's own copies when that directory comes first on PATH.
+
 ## Commands
 
 | Command | Job |
