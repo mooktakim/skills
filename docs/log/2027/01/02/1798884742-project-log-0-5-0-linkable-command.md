@@ -1,0 +1,3 @@
+# 2027-01-02 project-log 0.5.0: the command can be linked into ~/.local/bin
+- Goal: the user asked to check the repo's other commands after toolsmith 0.12.0. `project-log` is the only other one; the remaining executables are hook scripts, or scripts that skills run by path or copy into apps.
+- Changed: same fixes as toolsmith: `bin/project-log` works through a symlink, runs a current binary in a read-only Codex sandbox, and explains when it cannot build there. The Codex hook gives the plain name when the linked command is first on PATH; a cargo-installed copy does not count, as it can be older.

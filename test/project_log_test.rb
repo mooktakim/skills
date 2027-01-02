@@ -35,13 +35,55 @@ class ProjectLogTest < Minitest::Test
     %w[Cargo.lock Cargo.toml src bin hooks].each { |f| FileUtils.cp_r(File.join(PLUGIN, f), root) }
     script = File.join(root, "hooks/session-start.sh")
     assert_empty run_bash(script, env: { "PLUGIN_ROOT" => nil }).out
-    env = { "CODEX_HOME" => @dir, "TMPDIR" => @dir, "PLUGIN_ROOT" => root }
+    env = { "CODEX_HOME" => @dir, "TMPDIR" => @dir, "PLUGIN_ROOT" => root, "PATH" => path_without_project_log }
     command = run_bash(script, env: env).out[/`([^`]+)`/, 1]
     refute_nil command
     out, err, status = Open3.capture3(env, bash_bin, "-c", command, chdir: @dir)
     assert status.success?, err
     assert_includes out, "Log is clean"
     refute File.exist?(File.join(root, "target"))
+  end
+
+  # The developer may have linked the command into a directory on PATH.
+  def path_without_project_log
+    ENV["PATH"].split(File::PATH_SEPARATOR).reject { |dir| File.exist?(File.join(dir, "project-log")) }.join(File::PATH_SEPARATOR)
+  end
+
+  def test_codex_session_gives_the_plain_name_of_a_linked_command
+    linked = File.join(@dir, "local-bin")
+    FileUtils.mkdir_p(linked)
+    link = File.join(linked, "project-log")
+    env = { "PLUGIN_ROOT" => PLUGIN, "PATH" => "#{linked}:#{path_without_project_log}" }
+    File.write(link, "#!/bin/sh\n")
+    File.chmod(0o755, link)
+    hook = File.join(PLUGIN, "hooks/session-start.sh")
+    assert_includes run_bash(hook, env: env).out, "bin/project-log lint`", "another command has the plain name"
+    File.delete(link)
+    File.symlink(File.join(PLUGIN, "bin/project-log"), link)
+    assert_includes run_bash(hook, env: env).out, "`project-log lint`"
+    result = run_bash(link, "--help")
+    assert_equal 0, result.code, result.err
+  end
+
+  def test_a_read_only_installation_runs_its_current_binary_and_explains_when_it_cannot_build
+    skip "root can write anywhere" if Process.uid.zero?
+    root = File.join(@dir, "read-only")
+    binary = File.join(root, "target/release/project-log")
+    FileUtils.mkdir_p(File.dirname(binary))
+    %w[Cargo.lock Cargo.toml src bin].each { |f| FileUtils.cp_r(File.join(PLUGIN, f), root) }
+    File.write(binary, "#!/bin/sh\necho built before\n")
+    File.chmod(0o755, binary)
+    temp = File.join(@dir, "no-write")
+    Dir.mkdir(temp)
+    File.chmod(0o555, root, temp)
+    shim = File.join(root, "bin/project-log")
+    assert_equal "built before\n", run_bash(shim, env: { "TMPDIR" => temp }).out
+    File.utime(Time.at(0), Time.at(0), binary)
+    stale = run_bash(shim, env: { "TMPDIR" => temp })
+    assert_equal 127, stale.code
+    assert_includes stale.err, "this sandbox cannot write"
+  ensure
+    File.chmod(0o755, *[root, temp].compact.select { |dir| File.directory?(dir) })
   end
 
   def test_lint_is_clean_on_a_correct_log

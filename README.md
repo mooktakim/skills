@@ -40,7 +40,7 @@ codex plugin add rails-context@mooktakim
 
 For local changes, use `codex plugin marketplace add "$PWD"` from the repository root in place of the first command. Run `codex plugin list` to check installation. Start a new session and select a skill with `$`, for example `$rails-context:rails-context`. Reviewers can run inline when delegation is unavailable.
 
-Review and trust the hooks in Codex. The Toolsmith and Project Log hooks supply absolute paths to the installed commands. No checkout or shell configuration is required. To use plain `toolsmith-*` names instead, [link the commands](toolsmith/README.md#install) into a directory on your PATH. The first run needs Rust and Cargo. Codex builds the binaries in a private temporary directory and reuses them until the plugin changes or the directory is cleared.
+Review and trust the hooks in Codex. The Toolsmith and Project Log hooks supply absolute paths to the installed commands. No checkout or shell configuration is required. To use the plain names instead, link the commands into a directory on your PATH: [Toolsmith](toolsmith/README.md#install), [Project Log](project-log/README.md). The first run needs Rust and Cargo. Codex builds the binaries in a private temporary directory and reuses them until the plugin changes or the directory is cleared.
 
 The Rails hooks handle Codex shell commands and `apply_patch`. The context report cannot see every automatic instruction load in Codex. Toolsmith can scan local Codex sessions with `--codex`.
 
